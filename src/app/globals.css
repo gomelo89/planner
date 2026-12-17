@@ -1,0 +1,485 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --background: #f6f7f8;
+  --surface: #ffffff;
+  --border: #e5e7eb;
+  --text: #20242a;
+  --muted: #68707d;
+  --primary: #1f6f54;
+  --primary-hover: #195d47;
+  --danger: #b42318;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+.planner-page-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.planner-page-header h1 {
+  margin: 4px 0 8px;
+  font-size: 28px;
+}
+
+.planner-page-header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.planner-eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.planner-kpi-grid,
+.planner-dashboard-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.planner-kpi-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.planner-dashboard-grid {
+  grid-template-columns: 1.2fr 0.8fr;
+}
+
+.planner-kpi-card,
+.planner-card,
+.workspace-quick-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.planner-kpi-card {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.planner-kpi-card span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.planner-kpi-card strong {
+  margin: 10px 0;
+  font-size: 26px;
+}
+
+.planner-kpi-card a,
+.planner-card-header a {
+  margin-top: auto;
+  color: var(--primary);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.planner-card {
+  padding: 16px;
+}
+
+.planner-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.planner-card-header h2,
+.planner-transfer-card h2 {
+  margin: 4px 0;
+  font-size: 18px;
+}
+
+.workspace-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.workspace-quick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 100px;
+  padding: 12px;
+  text-decoration: none;
+}
+
+.workspace-quick-card span,
+.workspace-quick-card small,
+.planner-task-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.planner-task-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+}
+
+.planner-task-row:last-child {
+  border-bottom: 0;
+}
+
+.planner-task-row strong,
+.planner-task-row small {
+  display: block;
+}
+
+.planner-task-row > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.planner-empty {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.planner-transfer-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 16px;
+}
+
+.planner-transfer-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.secondary-button {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 9px 12px;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.basic-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.basic-subnav a,
+.basic-button,
+.basic-secondary-button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 8px 12px;
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.basic-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.basic-modal {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0;
+}
+
+.basic-modal::backdrop {
+  background: rgba(32, 36, 42, 0.42);
+}
+
+.basic-modal-header {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+}
+
+.basic-modal-header h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.basic-modal-close {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.basic-modal-body {
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.planner-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 0;
+}
+
+.planner-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.planner-form-grid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.planner-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.planner-field > span {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.planner-field input,
+.planner-field select,
+.planner-field textarea {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 9px 10px;
+  outline: none;
+  font-size: 14px;
+}
+
+.planner-field textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.planner-field input:focus,
+.planner-field select:focus,
+.planner-field textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.planner-form-note {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8faf9;
+  color: var(--muted);
+  padding: 9px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.planner-form-message {
+  border-radius: 8px;
+  padding: 9px 10px;
+  font-size: 13px;
+}
+
+.planner-form-message.success {
+  background: #edf7f1;
+  color: #1f6f54;
+}
+
+.planner-form-message.error {
+  background: #fff1f1;
+  color: var(--danger);
+}
+
+.planner-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  margin-top: 2px;
+  padding-top: 12px;
+}
+
+.planner-form-actions .primary {
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  min-height: 42px;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.planner-form-actions .secondary {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  min-height: 42px;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.planner-form-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+form.planner-form,
+.basic-modal form {
+  display: grid;
+  gap: 14px;
+}
+
+.basic-modal form label,
+.planner-form label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.basic-modal form label > span,
+.planner-form label > span {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.basic-modal form input,
+.basic-modal form select,
+.basic-modal form textarea,
+.planner-form input,
+.planner-form select,
+.planner-form textarea {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 9px 10px;
+  outline: none;
+  font-size: 14px;
+}
+
+.basic-modal form textarea,
+.planner-form textarea {
+  min-height: 84px;
+  resize: vertical;
+}
+
+.basic-modal form input:focus,
+.basic-modal form select:focus,
+.basic-modal form textarea:focus,
+.planner-form input:focus,
+.planner-form select:focus,
+.planner-form textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.basic-modal form button[type="submit"],
+.planner-form button[type="submit"] {
+  min-height: 42px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  padding: 0 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.basic-modal form button[type="submit"]:disabled,
+.planner-form button[type="submit"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (max-width: 800px) {
+  .planner-kpi-grid,
+  .planner-dashboard-grid,
+  .workspace-quick-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .planner-transfer-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
