@@ -263,6 +263,42 @@ html[data-theme="dark"] .app-bottom-nav { background: rgba(25, 34, 29, 0.96); }
 html[data-theme="dark"] .app-workspaces-strip { background: #161e19; }
 html[data-theme="dark"] .app-notif-badge { border-color: var(--surface); }
 
+/* Keep legacy fixed Tailwind colors readable when the dark palette is active. */
+html[data-theme="dark"] [class~="text-[#1b2b21]"],
+html[data-theme="dark"] [class~="text-[#193f30]"],
+html[data-theme="dark"] [class~="text-[#304539]"] {
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] [class~="text-[#1f6f54]"],
+html[data-theme="dark"] [class~="text-[#214b37]"],
+html[data-theme="dark"] [class~="text-[#477052]"] {
+  color: var(--primary) !important;
+}
+
+html[data-theme="dark"] [class~="text-[#3f5246]"],
+html[data-theme="dark"] [class~="text-[#405247]"],
+html[data-theme="dark"] [class~="text-[#5b6a60]"],
+html[data-theme="dark"] [class~="text-[#64736a]"],
+html[data-theme="dark"] [class~="text-[#66756b]"],
+html[data-theme="dark"] [class~="text-[#68776d]"] {
+  color: var(--text-secondary) !important;
+}
+
+html[data-theme="dark"] [class~="text-[#758279]"],
+html[data-theme="dark"] [class~="text-[#7a877e]"],
+html[data-theme="dark"] [class~="text-[#7b8980]"] {
+  color: var(--muted) !important;
+}
+
+html[data-theme="dark"] .workspace-quick-card.household .workspace-quick-badge,
+html[data-theme="dark"] .planner-form-message.success,
+html[data-theme="dark"] .planner-toast-icon,
+html[data-theme="dark"] .planner-toast.welcome .planner-toast-icon {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
 .app-icon-link {
   position: relative;
   width: 42px;
