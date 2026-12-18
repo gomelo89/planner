@@ -1,6 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { requireUser } from "@/lib/auth";
-import { isCurrentUserSuperadmin } from "@/lib/auth";
+import { requireUser, isCurrentUserSuperadmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
 
@@ -9,13 +8,19 @@ export const instant = false;
 async function AuthenticatedContent({ children }: { children: ReactNode }) {
   const user = await requireUser();
   const supabase = await createClient();
-  const [membershipsResult, isSuperadmin] = await Promise.all([
+
+  const [membershipsResult, isSuperadmin, unreadResult] = await Promise.all([
     supabase
       .from("workspace_memberships")
       .select("workspace_id")
       .eq("user_id", user.id)
       .eq("status", "active"),
     isCurrentUserSuperadmin(),
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("recipient_user_id", user.id)
+      .is("read_at", null),
   ]);
 
   if (membershipsResult.error) {
@@ -43,7 +48,11 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AppShell workspaces={workspaces} isSuperadmin={isSuperadmin}>
+    <AppShell
+      workspaces={workspaces}
+      isSuperadmin={isSuperadmin}
+      unreadNotifications={unreadResult.count ?? 0}
+    >
       {children}
     </AppShell>
   );
@@ -51,13 +60,7 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
 
 export default function ProtectedLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <main style={{ padding: 24, color: "#68707d" }}>
-          Verificando sesión...
-        </main>
-      }
-    >
+    <Suspense fallback={<div className="planner-loading">Verificando sesión...</div>}>
       <AuthenticatedContent>{children}</AuthenticatedContent>
     </Suspense>
   );

@@ -5,6 +5,13 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { WithdrawalForm } from "./withdrawal-form";
 import { Modal } from "@/components/modal";
+import {
+  IconArrowLeft,
+  IconChart,
+  IconSwap,
+  IconTrendingDown,
+  IconTrendingUp,
+} from "@/components/icons";
 
 type CapitalPageProps = {
   params: Promise<{ id: string }>;
@@ -12,7 +19,7 @@ type CapitalPageProps = {
 
 export default function BusinessCapitalPage({ params }: CapitalPageProps) {
   return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f4f6f2]">Cargando capital...</main>}>
+    <Suspense fallback={<div className="planner-loading">Cargando capital...</div>}>
       <BusinessCapital params={params} />
     </Suspense>
   );
@@ -61,30 +68,29 @@ async function BusinessCapital({ params }: CapitalPageProps) {
   if (membershipResult.error) throw membershipResult.error;
   if (transactionsResult.error) throw transactionsResult.error;
   if (movementsResult.error) throw movementsResult.error;
+
   const canManage = Boolean(permissionResult.data && membershipResult.data);
   if (!canManage) {
     return (
-      <main className="min-h-screen bg-[#f4f6f2] px-5 py-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-[#e3e9e1] bg-white p-6">
-          <p className="text-sm text-[#68776d]">
-            Solo el administrador puede retirar utilidades de este emprendimiento.
-          </p>
-          <Link
-            href={`/businesses/${id}`}
-            className="mt-4 inline-flex text-sm font-medium text-[#477052] hover:underline"
-          >
-            Volver al emprendimiento
-          </Link>
-        </div>
-      </main>
+      <div className="planner-card">
+        <p className="planner-empty">
+          Solo el administrador puede retirar utilidades de este emprendimiento.
+        </p>
+        <Link href={`/businesses/${id}`} className="planner-back-link mt-3 mb-0">
+          <IconArrowLeft size={15} />
+          <span>Volver al emprendimiento</span>
+        </Link>
+      </div>
     );
   }
 
   const transactions = transactionsResult.data ?? [];
   const movements = movementsResult.data ?? [];
-
   const profitWithdrawals = movements
     .filter((movement) => movement.kind === "profit_withdrawal")
+    .reduce((sum, movement) => sum + Number(movement.amount), 0);
+  const capitalInvestments = movements
+    .filter((movement) => movement.kind === "capital_investment")
     .reduce((sum, movement) => sum + Number(movement.amount), 0);
 
   const capitalMovementTransactionIds = new Set(
@@ -111,15 +117,14 @@ async function BusinessCapital({ params }: CapitalPageProps) {
     .select("id")
     .eq("user_id", user.id)
     .maybeSingle();
-  const { data: ownedWallets } =
-    personalAccount
-      ? await supabase
-          .from("financial_accounts")
-          .select("id, name, currency_code")
-          .eq("personal_account_id", personalAccount.id)
-          .eq("currency_code", business.default_currency)
-          .order("name", { ascending: true })
-      : { data: [] };
+  const { data: ownedWallets } = personalAccount
+    ? await supabase
+        .from("financial_accounts")
+        .select("id, name, currency_code")
+        .eq("personal_account_id", personalAccount.id)
+        .eq("currency_code", business.default_currency)
+        .order("name", { ascending: true })
+    : { data: [] };
 
   const wallets = (ownedWallets ?? []).map((wallet) => ({
     id: wallet.id,
@@ -135,72 +140,116 @@ async function BusinessCapital({ params }: CapitalPageProps) {
     }).format(value);
 
   return (
-    <main>
-      <div>
-        <Link
-          href={`/businesses/${id}`}
-          className="text-sm font-medium text-[#477052] hover:underline"
+    <div>
+      <Link href={`/businesses/${id}`} className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver a {business.name}</span>
+      </Link>
+
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Capital · {business.default_currency}</p>
+          <h1>{business.name}</h1>
+        </div>
+        <Modal
+          buttonLabel="Retirar utilidades"
+          title="Retirar utilidades al hogar"
+          buttonClassName="basic-button basic-button-primary"
+          icon={<IconSwap size={17} />}
         >
-          ← Volver a {business.name}
-        </Link>
-        <header className="mt-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Capital · {business.default_currency}
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">{business.name}</h1>
-        </header>
+          <WithdrawalForm
+            businessId={id}
+            wallets={wallets}
+            today={today}
+            currency={business.default_currency}
+            availableProfit={Math.max(0, availableProfit)}
+          />
+        </Modal>
+      </header>
 
-        <nav className="basic-subnav" aria-label="Acciones de capital">
-          <Modal
-            buttonLabel="Retirar utilidades"
-            title="Retirar utilidades al hogar"
-            buttonClassName="basic-button basic-button-primary"
-          >
-            <WithdrawalForm
-              businessId={id}
-              wallets={wallets}
-              today={today}
-              currency={business.default_currency}
-              availableProfit={Math.max(0, availableProfit)}
-            />
-          </Modal>
-        </nav>
-
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Movimientos de capital</h2>
-          <div className="mt-4 divide-y divide-[#edf0ec]">
-            {movements.map((movement) => (
-              <article key={movement.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div>
-                  <p className="text-sm font-medium text-[#405247]">
-                    {movement.kind === "capital_investment"
-                      ? "Aporte recibido"
-                      : "Retiro de utilidades"}
-                  </p>
-                  <p className="mt-1 text-xs text-[#7a877e]">
-                    {movement.occurred_on}
-                    {movement.note ? ` · ${movement.note}` : ""}
-                  </p>
-                </div>
-                <p
-                  className={`font-semibold ${
-                    movement.kind === "capital_investment"
-                      ? "text-[#477052]"
-                      : "text-[#8a5148]"
-                  }`}
-                >
-                  {movement.kind === "capital_investment" ? "+" : "-"}{formatMoney(Number(movement.amount))}
-                </p>
-              </article>
-            ))}
-            {movements.length === 0 && (
-              <p className="py-5 text-sm text-[#7a877e]">
-                No hay aportes ni retiros registrados.
-              </p>
-            )}
+      <section className="planner-kpi-grid">
+        <article className="planner-kpi-card income-kpi">
+          <div className="planner-kpi-top">
+            <span>Utilidad disponible</span>
+            <span className="planner-kpi-icon">
+              <IconChart size={16} />
+            </span>
           </div>
-        </section>
-      </div>
-    </main>
+          <strong>{formatMoney(Math.max(0, availableProfit))}</strong>
+          <small>Para retirar</small>
+        </article>
+        <article className="planner-kpi-card balance-kpi">
+          <div className="planner-kpi-top">
+            <span>Aportes recibidos</span>
+            <span className="planner-kpi-icon">
+              <IconTrendingUp size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(capitalInvestments)}</strong>
+          <small>Histórico</small>
+        </article>
+        <article className="planner-kpi-card expense-kpi">
+          <div className="planner-kpi-top">
+            <span>Utilidades retiradas</span>
+            <span className="planner-kpi-icon">
+              <IconTrendingDown size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(profitWithdrawals)}</strong>
+          <small>Histórico</small>
+        </article>
+        <article className="planner-kpi-card alert-kpi">
+          <div className="planner-kpi-top">
+            <span>Operación neta</span>
+            <span className="planner-kpi-icon">
+              <IconSwap size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(regularIncome - regularExpenses)}</strong>
+          <small>Ingresos menos gastos</small>
+        </article>
+      </section>
+
+      <section className="planner-card">
+        <div className="planner-card-header">
+          <div>
+            <p className="planner-eyebrow">Auditoría</p>
+            <h2>Movimientos de capital</h2>
+          </div>
+          <span className="planner-pill neutral">{movements.length}</span>
+        </div>
+        <div className="divide-y divide-[#ecf0ea]">
+          {movements.map((movement) => (
+            <article
+              key={movement.id}
+              className="flex items-center justify-between gap-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#1b2b21]">
+                  {movement.kind === "capital_investment"
+                    ? "Aporte recibido"
+                    : "Retiro de utilidades"}
+                </p>
+                <p className="mt-0.5 text-xs text-[#66756b]">
+                  {movement.occurred_on}
+                  {movement.note ? ` · ${movement.note}` : ""}
+                </p>
+              </div>
+              <p
+                className={`shrink-0 text-sm font-bold tabular-nums ${
+                  movement.kind === "capital_investment" ? "text-[#1f6f54]" : "text-[#b42318]"
+                }`}
+              >
+                {movement.kind === "capital_investment" ? "+" : "-"}
+                {formatMoney(Number(movement.amount))}
+              </p>
+            </article>
+          ))}
+          {movements.length === 0 && (
+            <p className="planner-empty py-4">No hay aportes ni retiros registrados.</p>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

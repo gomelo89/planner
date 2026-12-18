@@ -3,16 +3,11 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MarkAllNotificationsForm, MarkNotificationForm } from "./notification-forms";
+import { IconArrowLeft, IconBell } from "@/components/icons";
 
 export default function NotificationsPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center bg-[#f4f6f2] text-sm text-[#68776d]">
-          Cargando notificaciones...
-        </main>
-      }
-    >
+    <Suspense fallback={<div className="planner-loading">Cargando notificaciones...</div>}>
       <Notifications />
     </Suspense>
   );
@@ -30,80 +25,84 @@ async function Notifications() {
     .order("created_at", { ascending: false })
     .limit(100);
 
-  if (error) {
-    throw error;
-  }
+  if (error) throw error;
 
   const items = notifications ?? [];
   const unreadCount = items.filter((notification) => notification.read_at === null).length;
 
   return (
-    <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#1b2b21] sm:px-8">
-      <div className="mx-auto max-w-3xl">
-        <Link href="/" className="text-sm font-medium text-[#477052] hover:underline">
-          ← Volver al resumen
-        </Link>
-        <header className="mt-5 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-              Centro de mensajes
-            </p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight">Notificaciones</h1>
-            <p className="mt-2 text-sm text-[#68776d]">
-              {unreadCount === 0
-                ? "No tienes mensajes sin leer."
-                : `${unreadCount} ${unreadCount === 1 ? "mensaje sin leer" : "mensajes sin leer"}.`}
-            </p>
-          </div>
-          {unreadCount > 0 && <MarkAllNotificationsForm />}
-        </header>
+    <div>
+      <Link href="/" className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver al resumen</span>
+      </Link>
 
-        <section className="mt-7 overflow-hidden rounded-2xl border border-[#e3e9e1] bg-white">
-          <div className="divide-y divide-[#edf0ec]">
-            {items.map((notification) => (
-              <article
-                key={notification.id}
-                className={`p-5 ${notification.read_at === null ? "bg-[#f7faf6]" : ""}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#304539]">
-                      {notification.title}
-                    </p>
-                    <p className="mt-1 text-sm leading-6 text-[#68776d]">
-                      {notification.body}
-                    </p>
-                    <p className="mt-2 text-xs text-[#8a978f]">
-                      {new Intl.DateTimeFormat("es-CO", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      }).format(new Date(notification.created_at))}
-                    </p>
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Centro de mensajes</p>
+          <h1>Notificaciones</h1>
+          <p>
+            {unreadCount === 0
+              ? "No tienes mensajes sin leer."
+              : `${unreadCount} ${unreadCount === 1 ? "mensaje sin leer" : "mensajes sin leer"}.`}
+          </p>
+        </div>
+        {unreadCount > 0 && <MarkAllNotificationsForm />}
+      </header>
+
+      <section className="planner-card p-0 overflow-hidden">
+        <div className="divide-y divide-[#ecf0ea]">
+          {items.map((notification) => (
+            <article
+              key={notification.id}
+              className={`p-4 sm:p-5 ${
+                notification.read_at === null ? "bg-[#f3f8f4]" : "bg-white"
+              }`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    {notification.read_at === null && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-[#1f6f54]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <p className="text-sm font-bold text-[#1b2b21]">{notification.title}</p>
                   </div>
-                  {notification.href && (
-                    <Link
-                      href={notification.href}
-                      className="rounded-lg border border-[#cbd9cb] px-3 py-2 text-xs font-semibold text-[#214b37] hover:bg-[#eff4ef]"
-                    >
-                      Abrir
-                    </Link>
-                  )}
+                  <p className="mt-1 text-sm leading-6 text-[#5b6a60]">{notification.body}</p>
+                  <p className="mt-2 text-xs text-[#7b8980]">
+                    {new Intl.DateTimeFormat("es-CO", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(notification.created_at))}
+                  </p>
                 </div>
-                {notification.read_at === null && (
-                  <div className="mt-3">
-                    <MarkNotificationForm notificationId={notification.id} />
-                  </div>
+                {notification.href && (
+                  <Link href={notification.href} className="basic-button">
+                    Abrir
+                  </Link>
                 )}
-              </article>
-            ))}
-            {items.length === 0 && (
-              <p className="p-8 text-center text-sm text-[#7a877e]">
+              </div>
+              {notification.read_at === null && (
+                <div className="mt-3">
+                  <MarkNotificationForm notificationId={notification.id} />
+                </div>
+              )}
+            </article>
+          ))}
+          {items.length === 0 && (
+            <div className="flex flex-col items-center gap-2 p-10 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f4f6f2] text-[#66756b]">
+                <IconBell size={22} />
+              </span>
+              <p className="planner-empty">
                 Por ahora no tienes alertas. Las nuevas aparecerán aquí.
               </p>
-            )}
-          </div>
-        </section>
-      </div>
-    </main>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

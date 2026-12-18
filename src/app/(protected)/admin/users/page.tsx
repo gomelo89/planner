@@ -2,45 +2,91 @@ import Link from "next/link";
 import { requireSuperadmin } from "@/lib/auth";
 import { ActivateUserForm } from "./activate-user-form";
 import { InviteUserForm } from "./invite-user-form";
+import { IconArrowLeft, IconBriefcase, IconHouseholds, IconShield, IconUsers } from "@/components/icons";
+import { Modal } from "@/components/modal";
 
 export default async function AdminUsersPage() {
   await requireSuperadmin();
 
   return (
-    <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#1b2b21] sm:px-8">
-      <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-sm font-medium text-[#477052] hover:underline">
-          ← Volver al resumen
+    <div>
+      <Link href="/" className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver al resumen</span>
+      </Link>
+
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Superadministración</p>
+          <h1>Usuarios y accesos</h1>
+          <p>Invita personas o activa cuentas pendientes desde ventanas rápidas.</p>
+        </div>
+      </header>
+
+      <nav className="basic-subnav" aria-label="Secciones de administración">
+        <Link href="/admin/users" className="basic-button-primary">
+          <IconUsers size={16} />
+          <span>Usuarios</span>
         </Link>
-        <section className="mt-6 rounded-[28px] border border-[#e3e9e1] bg-white p-7 shadow-[0_8px_24px_rgba(27,43,33,0.035)] sm:p-9">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#758279]">
-            Superadministración
+        <Link href="/admin/households">
+          <IconHouseholds size={16} />
+          <span>Hogares</span>
+        </Link>
+        <Link href="/admin/businesses">
+          <IconBriefcase size={16} />
+          <span>Emprendimientos</span>
+        </Link>
+      </nav>
+
+      <section className="planner-dashboard-grid equal">
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Invitación estándar</p>
+              <h2>Invitar por correo</h2>
+            </div>
+            <span className="planner-kpi-icon">
+              <IconUsers size={17} />
+            </span>
+          </div>
+          <p className="planner-empty mb-4">
+            Se envía un enlace para que la persona cree su propia contraseña. La asignación de
+            espacios se configura en el siguiente paso.
           </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Invitar usuarios</h1>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            Se enviará un enlace al correo indicado para que la persona cree su propia
-            contraseña. No se generan ni se comparten contraseñas temporales.
+          <Modal
+            buttonLabel="Invitar usuario"
+            title="Invitar usuario por correo"
+            buttonClassName="basic-button basic-button-primary"
+            icon={<IconUsers size={17} />}
+          >
+            <InviteUserForm />
+          </Modal>
+        </article>
+
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Acceso excepcional</p>
+              <h2>Activar sin correo</h2>
+            </div>
+            <span className="planner-kpi-icon">
+              <IconShield size={17} />
+            </span>
+          </div>
+          <p className="planner-empty mb-4">
+            Para cuentas ya creadas pero pendientes de confirmación: define una contraseña
+            inicial y activa el acceso directamente.
           </p>
-          <p className="mt-3 rounded-xl bg-[#f4f6f2] px-4 py-3 text-xs leading-5 text-[#68776d]">
-            Esta invitación crea la cuenta; la asignación de roles y espacios del hogar
-            se configura en el siguiente paso.
-          </p>
-          <InviteUserForm />
-        </section>
-        <section className="mt-5 rounded-[28px] border border-[#e3e9e1] bg-white p-7 shadow-[0_8px_24px_rgba(27,43,33,0.035)] sm:p-9">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#758279]">
-            Acceso excepcional
-          </p>
-          <h2 className="mt-2 text-xl font-semibold tracking-tight">
-            Activar una cuenta pendiente sin correo
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            Para una cuenta ya creada pero no confirmada: establece una contraseña
-            inicial y activa el acceso sin enviar otro correo.
-          </p>
-          <ActivateUserForm />
-        </section>
-      </div>
-    </main>
+          <Modal
+            buttonLabel="Activar cuenta"
+            title="Activar cuenta pendiente"
+            buttonClassName="basic-button"
+            icon={<IconShield size={17} />}
+          >
+            <ActivateUserForm />
+          </Modal>
+        </article>
+      </section>
+    </div>
   );
 }

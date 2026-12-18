@@ -4,10 +4,11 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { InvestmentForm } from "./investment-form";
 import { Modal } from "@/components/modal";
+import { IconArrowLeft, IconSwap } from "@/components/icons";
 
 export default function PersonalInvestmentsPage() {
   return (
-    <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f4f6f2]">Cargando inversiones...</main>}>
+    <Suspense fallback={<div className="planner-loading">Cargando inversiones...</div>}>
       <PersonalInvestments />
     </Suspense>
   );
@@ -37,9 +38,7 @@ async function PersonalInvestments() {
       .eq("status", "active"),
     supabase
       .from("business_capital_movements")
-      .select(
-        "id, workspace_id, kind, amount, currency_code, occurred_on, note",
-      )
+      .select("id, workspace_id, kind, amount, currency_code, occurred_on, note")
       .eq("personal_account_id", account.id)
       .eq("status", "active")
       .order("occurred_on", { ascending: false }),
@@ -78,73 +77,78 @@ async function PersonalInvestments() {
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <main>
-      <div>
-        <Link href="/personal/finance" className="text-sm font-medium text-[#477052] hover:underline">
-          ← Volver a mis finanzas
-        </Link>
-        <header className="mt-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Espacio personal
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Aportes y retiros</h1>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
+    <div>
+      <Link href="/personal/finance" className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver a mis finanzas</span>
+      </Link>
+
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Espacio personal</p>
+          <h1>Aportes y retiros</h1>
+          <p>
             Invierte capital desde una billetera personal y consulta los movimientos vinculados
             con tus emprendimientos.
           </p>
-        </header>
+        </div>
+        <Modal
+          buttonLabel="Invertir capital"
+          title="Aportar capital a un emprendimiento"
+          buttonClassName="basic-button basic-button-primary"
+          icon={<IconSwap size={17} />}
+        >
+          <InvestmentForm wallets={wallets} businesses={businessOptions} today={today} />
+        </Modal>
+      </header>
 
-        <nav className="basic-subnav" aria-label="Acciones de capital personal">
-          <Modal
-            buttonLabel="Invertir capital"
-            title="Aportar capital a un emprendimiento"
-            buttonClassName="basic-button basic-button-primary"
-          >
-            <InvestmentForm wallets={wallets} businesses={businessOptions} today={today} />
-          </Modal>
-        </nav>
-
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <h2 className="text-lg font-semibold">Historial de capital</h2>
-          <div className="mt-4 divide-y divide-[#edf0ec]">
-            {movementItems.map((movement) => (
-              <article key={movement.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div>
-                  <p className="text-sm font-medium text-[#405247]">
-                    {movement.kind === "capital_investment"
-                      ? "Aporte de capital"
-                      : "Retiro de utilidades"}{" "}
-                    · {businessNames.get(movement.workspace_id) ?? "Emprendimiento"}
-                  </p>
-                  <p className="mt-1 text-xs text-[#7a877e]">
-                    {movement.occurred_on}
-                    {movement.note ? ` · ${movement.note}` : ""}
-                  </p>
-                </div>
-                <p
-                  className={`font-semibold ${
-                    movement.kind === "capital_investment"
-                      ? "text-[#8a5148]"
-                      : "text-[#477052]"
-                  }`}
-                >
-                  {movement.kind === "capital_investment" ? "-" : "+"}
-                  {new Intl.NumberFormat("es-CO", {
-                    style: "currency",
-                    currency: movement.currency_code,
-                    maximumFractionDigits: 2,
-                  }).format(Number(movement.amount))}
-                </p>
-              </article>
-            ))}
-            {movementItems.length === 0 && (
-              <p className="py-5 text-sm text-[#7a877e]">
-                Todavía no hay aportes ni retiros registrados.
-              </p>
-            )}
+      <section className="planner-card">
+        <div className="planner-card-header">
+          <div>
+            <p className="planner-eyebrow">Historial</p>
+            <h2>Movimientos de capital</h2>
           </div>
-        </section>
-      </div>
-    </main>
+          <span className="planner-pill neutral">{movementItems.length}</span>
+        </div>
+        <div className="divide-y divide-[#ecf0ea]">
+          {movementItems.map((movement) => (
+            <article
+              key={movement.id}
+              className="flex items-center justify-between gap-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#1b2b21]">
+                  {movement.kind === "capital_investment"
+                    ? "Aporte de capital"
+                    : "Retiro de utilidades"}{" "}
+                  · {businessNames.get(movement.workspace_id) ?? "Emprendimiento"}
+                </p>
+                <p className="mt-0.5 text-xs text-[#66756b]">
+                  {movement.occurred_on}
+                  {movement.note ? ` · ${movement.note}` : ""}
+                </p>
+              </div>
+              <p
+                className={`shrink-0 text-sm font-bold tabular-nums ${
+                  movement.kind === "capital_investment" ? "text-[#b42318]" : "text-[#1f6f54]"
+                }`}
+              >
+                {movement.kind === "capital_investment" ? "-" : "+"}
+                {new Intl.NumberFormat("es-CO", {
+                  style: "currency",
+                  currency: movement.currency_code,
+                  maximumFractionDigits: 2,
+                }).format(Number(movement.amount))}
+              </p>
+            </article>
+          ))}
+          {movementItems.length === 0 && (
+            <p className="planner-empty py-4">
+              Todavía no hay aportes ni retiros registrados.
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }

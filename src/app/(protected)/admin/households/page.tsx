@@ -1,30 +1,44 @@
 import Link from "next/link";
 import { requireSuperadmin } from "@/lib/auth";
 import { HouseholdForm } from "./household-form";
+import { IconArrowLeft, IconBriefcase, IconHouseholds, IconUsers } from "@/components/icons";
 
 export default async function AdminHouseholdsPage() {
   await requireSuperadmin();
 
   return (
-    <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#1b2b21] sm:px-8">
-      <div className="mx-auto max-w-2xl">
-        <Link href="/" className="text-sm font-medium text-[#477052] hover:underline">
-          ← Volver al resumen
+    <div>
+      <Link href="/" className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver al resumen</span>
+      </Link>
+
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Superadministración</p>
+          <h1>Crear hogar e invitar administrador</h1>
+          <p>En un solo paso creas la cuenta, envías invitación y asignas su rol.</p>
+        </div>
+      </header>
+
+      <nav className="basic-subnav" aria-label="Secciones de administración">
+        <Link href="/admin/users">
+          <IconUsers size={16} />
+          <span>Usuarios</span>
         </Link>
-        <section className="mt-6 rounded-[28px] border border-[#e3e9e1] bg-white p-7 shadow-[0_8px_24px_rgba(27,43,33,0.035)] sm:p-9">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#758279]">
-            Superadministración
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-            Crear hogar e invitar administrador
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            En un solo paso se crea la cuenta si hace falta, se envía la invitación y
-            se asigna el rol de administrador del hogar.
-          </p>
-          <HouseholdForm />
-        </section>
-      </div>
-    </main>
+        <Link href="/admin/households" className="basic-button-primary">
+          <IconHouseholds size={16} />
+          <span>Hogares</span>
+        </Link>
+        <Link href="/admin/businesses">
+          <IconBriefcase size={16} />
+          <span>Emprendimientos</span>
+        </Link>
+      </nav>
+
+      <section className="planner-card max-w-2xl">
+        <HouseholdForm />
+      </section>
+    </div>
   );
 }

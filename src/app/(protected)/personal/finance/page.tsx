@@ -9,6 +9,17 @@ import {
   PersonalTransactionForm,
 } from "./finance-forms";
 import { Modal } from "@/components/modal";
+import { DonutChart, ProgressMeter } from "@/components/charts";
+import {
+  IconArrowLeft,
+  IconChart,
+  IconPlus,
+  IconSwap,
+  IconTag,
+  IconTrendingDown,
+  IconTrendingUp,
+  IconWallet,
+} from "@/components/icons";
 
 type PersonalFinancePageProps = {
   searchParams: Promise<{ month?: string | string[] }>;
@@ -20,14 +31,10 @@ function firstValue(value: string | string[] | undefined) {
 
 function parseMonth(month: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
-  if (!match) {
-    return null;
-  }
+  if (!match) return null;
   const year = Number(match[1]);
   const monthNumber = Number(match[2]);
-  if (year < 2000 || year > 2100 || monthNumber < 1 || monthNumber > 12) {
-    return null;
-  }
+  if (year < 2000 || year > 2100 || monthNumber < 1 || monthNumber > 12) return null;
   const periodStart = `${match[1]}-${match[2]}-01`;
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
   return {
@@ -46,13 +53,7 @@ function formatMoney(value: number | string, currency: string) {
 
 export default function PersonalFinancePage({ searchParams }: PersonalFinancePageProps) {
   return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center bg-[#f4f6f2] text-sm text-[#68776d]">
-          Cargando tus finanzas...
-        </main>
-      }
-    >
+    <Suspense fallback={<div className="planner-loading">Cargando tus finanzas...</div>}>
       <PersonalFinanceDetails searchParams={searchParams} />
     </Suspense>
   );
@@ -67,22 +68,15 @@ async function PersonalFinanceDetails({ searchParams }: PersonalFinancePageProps
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (accountError) {
-    throw accountError;
-  }
-  if (!account) {
-    throw new Error("No se encontró la cuenta personal.");
-  }
+  if (accountError) throw accountError;
+  if (!account) throw new Error("No se encontró la cuenta personal.");
 
   const currentMonth = new Date().toISOString().slice(0, 7);
   const requestedMonth = firstValue(query.month);
   const period = parseMonth(requestedMonth ?? currentMonth);
   const month = period ? requestedMonth ?? currentMonth : currentMonth;
   const safePeriod = parseMonth(month);
-
-  if (!safePeriod) {
-    throw new Error("No se pudo determinar el mes financiero.");
-  }
+  if (!safePeriod) throw new Error("No se pudo determinar el mes financiero.");
 
   const [
     financialAccountsResult,
@@ -135,9 +129,7 @@ async function PersonalFinanceDetails({ searchParams }: PersonalFinancePageProps
     balanceTransactionsResult,
     budgetsResult,
   ]) {
-    if (result.error) {
-      throw result.error;
-    }
+    if (result.error) throw result.error;
   }
 
   const financialAccounts = financialAccountsResult.data ?? [];
@@ -145,39 +137,62 @@ async function PersonalFinanceDetails({ searchParams }: PersonalFinancePageProps
   const transactions = transactionsResult.data ?? [];
   const balanceTransactions = balanceTransactionsResult.data ?? [];
   const budgets = budgetsResult.data ?? [];
+
   const categoryById = new Map(categories.map((category) => [category.id, category]));
   const accountById = new Map(
-    financialAccounts.map((financialAccount) => [
-      financialAccount.id,
-      financialAccount,
-    ]),
+    financialAccounts.map((financialAccount) => [financialAccount.id, financialAccount]),
   );
 
   const expenseCategories = categories
     .filter((category) => category.kind === "expense")
-    .map((category) => ({
-      id: category.id,
-      label: category.name,
-    }));
+    .map((category) => ({ id: category.id, label: category.name }));
   const incomeCategories = categories
     .filter((category) => category.kind === "income")
-    .map((category) => ({
-      id: category.id,
-      label: category.name,
-    }));
+    .map((category) => ({ id: category.id, label: category.name }));
   const roots = categories
     .filter((category) => category.parent_category_id === null)
-    .map((category) => ({
-      id: category.id,
-      name: category.name,
-      kind: category.kind,
-    }));
+    .map((category) => ({ id: category.id, name: category.name, kind: category.kind }));
 
   const accountOptions = financialAccounts.map((financialAccount) => ({
     id: financialAccount.id,
     name: financialAccount.name,
     currencyCode: financialAccount.currency_code,
   }));
+
+  const defaultCurrency = account.default_currency || "COP";
+  const monthTransactionsDefault = transactions.filter(
+    (transaction) => transaction.currency_code === defaultCurrency,
+  );
+  const monthIncome = monthTransactionsDefault
+    .filter((tx) => tx.direction === "income")
+    .reduce((sum, tx) => sum + Number(tx.amount), 0);
+  const monthExpense = monthTransactionsDefault
+    .filter((tx) => tx.direction === "expense")
+    .reduce((sum, tx) => sum + Number(tx.amount), 0);
+  const monthNet = monthIncome - monthExpense;
+
+  const expenseByCategory = new Map<string, number>();
+  for (const tx of monthTransactionsDefault) {
+    if (tx.direction !== "expense") continue;
+    const label = categoryById.get(tx.category_id)?.name ?? "Sin categoría";
+    expenseByCategory.set(label, (expenseByCategory.get(label) ?? 0) + Number(tx.amount));
+  }
+  const donutSegments = [...expenseByCategory.entries()].map(([label, value]) => ({
+    label,
+    value,
+  }));
+
+  const totalBalanceDefault = financialAccounts
+    .filter((fa) => fa.currency_code === defaultCurrency)
+    .reduce((total, fa) => {
+      const movement = balanceTransactions
+        .filter(
+          (tx) =>
+            tx.financial_account_id === fa.id && tx.currency_code === fa.currency_code,
+        )
+        .reduce((sum, tx) => sum + (tx.direction === "income" ? Number(tx.amount) : -Number(tx.amount)), 0);
+      return total + Number(fa.opening_balance) + movement;
+    }, 0);
 
   const monthLabel = new Intl.DateTimeFormat("es-CO", {
     month: "long",
@@ -188,254 +203,334 @@ async function PersonalFinanceDetails({ searchParams }: PersonalFinancePageProps
   const today = new Date().toISOString().slice(0, 10);
 
   return (
-    <main>
-      <div>
-        <Link
-          href="/"
-          className="text-sm font-medium text-[#477052] hover:underline"
+    <div>
+      <Link href="/" className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver al resumen</span>
+      </Link>
+
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Espacio personal · {capitalizedMonth}</p>
+          <h1>Mis finanzas</h1>
+          <p>Billeteras, movimientos y presupuestos privados de tu cuenta.</p>
+        </div>
+        <form action="/personal/finance" method="get" className="planner-month-form">
+          <input
+            aria-label="Seleccionar mes"
+            defaultValue={month}
+            max="2100-12"
+            min="2000-01"
+            name="month"
+            type="month"
+          />
+          <button type="submit">Ver mes</button>
+        </form>
+      </header>
+
+      <nav className="basic-subnav" aria-label="Acciones de finanzas personales">
+        <Modal
+          buttonLabel="Registrar movimiento"
+          title="Nuevo ingreso o gasto"
+          subtitle="Se refleja en tu billetera y presupuesto mensual."
+          buttonClassName="basic-button basic-button-primary"
+          icon={<IconPlus size={17} />}
         >
-          ← Volver al resumen
+          <PersonalTransactionForm
+            accounts={accountOptions}
+            incomeCategories={incomeCategories}
+            expenseCategories={expenseCategories}
+            today={today}
+          />
+        </Modal>
+        <Modal
+          buttonLabel="Billetera"
+          title="Nueva billetera"
+          subtitle="Crea una cuenta personal en COP o USD."
+          icon={<IconWallet size={17} />}
+        >
+          <FinancialAccountForm />
+        </Modal>
+        <Modal
+          buttonLabel="Categoría"
+          title="Nueva categoría personal"
+          subtitle="Organiza tus ingresos y gastos."
+          icon={<IconTag size={17} />}
+        >
+          <PersonalCategoryForm roots={roots} />
+        </Modal>
+        <Modal
+          buttonLabel="Presupuesto"
+          title="Presupuesto mensual"
+          subtitle={`Define el límite para ${capitalizedMonth}.`}
+          icon={<IconChart size={17} />}
+        >
+          <PersonalBudgetForm expenseCategories={expenseCategories} month={month} />
+        </Modal>
+        <Link href="/personal/investments" className="basic-secondary-button">
+          <IconSwap size={16} />
+          <span>Capital</span>
         </Link>
-        <header className="mt-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Espacio personal
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-            Mis finanzas
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            Información privada protegida por tu cuenta. Los hogares y emprendimientos no
-            pueden ver estos datos.
-          </p>
-          <Link
-            href="/personal/investments"
-            className="mt-4 inline-flex rounded-xl border border-[#cbd9cb] px-4 py-3 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef]"
-          >
-            Aportes y retiros
-          </Link>
-        </header>
+      </nav>
 
-        <nav className="basic-subnav" aria-label="Secciones de finanzas personales">
-          <Modal buttonLabel="Crear billetera" title="Nueva billetera">
-            <FinancialAccountForm />
-          </Modal>
-          <Modal buttonLabel="Crear categoría" title="Nueva categoría personal">
-            <PersonalCategoryForm roots={roots} />
-          </Modal>
-          <Modal buttonLabel="Registrar movimiento" title="Nuevo ingreso o gasto" buttonClassName="basic-button basic-button-primary">
-            <PersonalTransactionForm
-              accounts={accountOptions}
-              incomeCategories={incomeCategories}
-              expenseCategories={expenseCategories}
-              today={today}
-            />
-          </Modal>
-          <Modal buttonLabel="Definir presupuesto" title="Presupuesto mensual">
-            <PersonalBudgetForm
-              expenseCategories={expenseCategories}
-              month={month}
-            />
-          </Modal>
-          <Link href="/personal/investments" className="basic-secondary-button">
-            Capital
-          </Link>
-        </nav>
+      <section className="planner-kpi-grid" aria-label="Resumen financiero personal">
+        <article className="planner-kpi-card balance-kpi">
+          <div className="planner-kpi-top">
+            <span>Saldo total ({defaultCurrency})</span>
+            <span className="planner-kpi-icon">
+              <IconWallet size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(totalBalanceDefault, defaultCurrency)}</strong>
+          <small>{financialAccounts.length} billetera(s)</small>
+        </article>
+        <article className="planner-kpi-card income-kpi">
+          <div className="planner-kpi-top">
+            <span>Ingresos del mes</span>
+            <span className="planner-kpi-icon">
+              <IconTrendingUp size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(monthIncome, defaultCurrency)}</strong>
+          <small>{capitalizedMonth}</small>
+        </article>
+        <article className="planner-kpi-card expense-kpi">
+          <div className="planner-kpi-top">
+            <span>Gastos del mes</span>
+            <span className="planner-kpi-icon">
+              <IconTrendingDown size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(monthExpense, defaultCurrency)}</strong>
+          <small>{capitalizedMonth}</small>
+        </article>
+        <article className="planner-kpi-card alert-kpi">
+          <div className="planner-kpi-top">
+            <span>Balance mensual</span>
+            <span className="planner-kpi-icon">
+              <IconChart size={16} />
+            </span>
+          </div>
+          <strong>{formatMoney(monthNet, defaultCurrency)}</strong>
+          <small>{monthNet >= 0 ? "Superávit" : "Déficit"}</small>
+        </article>
+      </section>
 
-        <section className="mt-7 grid gap-4 sm:grid-cols-2">
-          {financialAccounts.map((financialAccount) => {
-            const movementTotal = balanceTransactions
-              .filter(
-                (transaction) =>
-                  transaction.financial_account_id === financialAccount.id &&
-                  transaction.currency_code === financialAccount.currency_code,
-              )
-              .reduce((total, transaction) => {
-                const amount = Number(transaction.amount);
-                return total + (transaction.direction === "income" ? amount : -amount);
-              }, 0);
-            const balance =
-              Number(financialAccount.opening_balance) + movementTotal;
-
-            return (
-              <article
-                key={financialAccount.id}
-                className="rounded-2xl border border-[#e3e9e1] bg-white p-5"
-              >
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-                  {financialAccount.currency_code}
-                </p>
-                <h2 className="mt-2 text-lg font-semibold">{financialAccount.name}</h2>
-                <p className="mt-3 text-2xl font-semibold tracking-tight text-[#193f30]">
-                  {formatMoney(balance, financialAccount.currency_code)}
-                </p>
-                <p className="mt-2 text-xs text-[#7a877e]">
-                  Saldo inicial{" "}
-                  {formatMoney(
-                    financialAccount.opening_balance,
-                    financialAccount.currency_code,
-                  )}
-                  {" · movimientos activos históricos"}
-                </p>
-              </article>
-            );
-          })}
-          {financialAccounts.length === 0 && (
-            <p className="rounded-2xl border border-dashed border-[#d9e2d8] bg-white px-5 py-8 text-sm text-[#7a877e] sm:col-span-2">
-              Crea una billetera para comenzar a registrar ingresos y gastos.
-            </p>
-          )}
-        </section>
-
-        <section className="mt-5 grid gap-5 xl:grid-cols-2">
-          <article className="rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-            <h2 className="text-lg font-semibold">Categorías registradas</h2>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {categories.map((category) => (
-                <div
-                  key={category.id}
-                  className="rounded-xl bg-[#fafbf9] px-3 py-3"
-                >
-                  <p className="text-sm font-medium text-[#405247]">{category.name}</p>
-                  <p className="mt-1 text-xs text-[#7a877e]">
-                    {category.kind === "income" ? "Ingreso" : "Gasto"}
-                  </p>
-                </div>
-              ))}
-              {categories.length === 0 && (
-                <p className="text-sm text-[#7a877e]">Aún no hay categorías personales.</p>
-              )}
-            </div>
-          </article>
-        </section>
-
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      <section className="planner-dashboard-grid equal">
+        <article className="planner-card">
+          <div className="planner-card-header">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-                Movimientos
-              </p>
-              <h2 className="mt-2 text-lg font-semibold">{capitalizedMonth}</h2>
+              <p className="planner-eyebrow">Gastos</p>
+              <h2>Distribución por categoría</h2>
             </div>
-            <form action="/personal/finance" method="get" className="flex items-end gap-2">
-              <label className="block">
-                <span className="text-xs font-medium text-[#68776d]">Cambiar mes</span>
-                <input
-                  className="mt-1 rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3 py-2 text-sm"
-                  defaultValue={month}
-                  max="2100-12"
-                  min="2000-01"
-                  name="month"
-                  type="month"
-                />
-              </label>
-              <button
-                className="rounded-xl border border-[#cbd9cb] px-3 py-2 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef]"
-                type="submit"
-              >
-                Ver
-              </button>
-            </form>
+          </div>
+          <DonutChart
+            title="Gastos personales por categoría"
+            centerLabel="Gastado"
+            currency={defaultCurrency}
+            segments={donutSegments}
+            emptyText="Registra gastos este mes para ver el gráfico por categoría."
+          />
+        </article>
+
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Cuentas</p>
+              <h2>Mis billeteras</h2>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {financialAccounts.map((financialAccount) => {
+              const movementTotal = balanceTransactions
+                .filter(
+                  (transaction) =>
+                    transaction.financial_account_id === financialAccount.id &&
+                    transaction.currency_code === financialAccount.currency_code,
+                )
+                .reduce((total, transaction) => {
+                  const amount = Number(transaction.amount);
+                  return total + (transaction.direction === "income" ? amount : -amount);
+                }, 0);
+              const balance = Number(financialAccount.opening_balance) + movementTotal;
+
+              return (
+                <article
+                  key={financialAccount.id}
+                  className="rounded-2xl border border-[#dfe6dc] bg-[#f8faf7] p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="planner-pill">{financialAccount.currency_code}</span>
+                    <IconWallet size={16} className="text-[#66756b]" />
+                  </div>
+                  <h3 className="mt-2.5 text-sm font-bold text-[#1b2b21]">
+                    {financialAccount.name}
+                  </h3>
+                  <p className="mt-1 text-lg font-extrabold tracking-tight text-[#193f30]">
+                    {formatMoney(balance, financialAccount.currency_code)}
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#66756b]">
+                    Inicial:{" "}
+                    {formatMoney(financialAccount.opening_balance, financialAccount.currency_code)}
+                  </p>
+                </article>
+              );
+            })}
+            {financialAccounts.length === 0 && (
+              <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5 sm:col-span-2">
+                Crea una billetera con el botón superior para empezar.
+              </p>
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="planner-dashboard-grid equal">
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Movimientos</p>
+              <h2>{capitalizedMonth}</h2>
+            </div>
+            <span className="planner-pill neutral">{transactions.length} reg.</span>
           </div>
 
-          <div className="mt-6 divide-y divide-[#edf0ec]">
+          <div className="divide-y divide-[#ecf0ea]">
             {transactions.map((transaction) => {
               const category = categoryById.get(transaction.category_id);
               const financialAccount = accountById.get(transaction.financial_account_id);
+              const isIncome = transaction.direction === "income";
 
               return (
                 <article
                   key={transaction.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-4"
+                  className="flex items-center justify-between gap-3 py-3"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-[#405247]">
-                      {category?.name ?? "Categoría"} ·{" "}
-                      {transaction.direction === "income" ? "Ingreso" : "Gasto"}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#1b2b21]">
+                      {category?.name ?? "Categoría"}
                     </p>
-                    <p className="mt-1 text-xs text-[#7a877e]">
+                    <p className="mt-0.5 truncate text-xs text-[#66756b]">
                       {financialAccount?.name ?? "Billetera"} · {transaction.occurred_on}
                       {transaction.note ? ` · ${transaction.note}` : ""}
                     </p>
                   </div>
                   <p
-                    className={`font-semibold ${
-                      transaction.direction === "income"
-                        ? "text-[#477052]"
-                        : "text-[#8a5148]"
+                    className={`shrink-0 text-sm font-bold tabular-nums ${
+                      isIncome ? "text-[#1f6f54]" : "text-[#b42318]"
                     }`}
                   >
-                    {transaction.direction === "income" ? "+" : "-"}
+                    {isIncome ? "+" : "-"}
                     {formatMoney(transaction.amount, transaction.currency_code)}
                   </p>
                 </article>
               );
             })}
             {transactions.length === 0 && (
-              <p className="py-5 text-sm text-[#7a877e]">
-                No hay movimientos activos en este mes.
+              <p className="planner-empty py-5">No hay movimientos activos en este mes.</p>
+            )}
+          </div>
+        </article>
+
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Presupuestos</p>
+              <h2>Avance por categoría</h2>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {budgets.map((budget) => {
+              const category = categoryById.get(budget.category_id);
+              const spent = Number(budget.spent);
+              const limit = Number(budget.amount_limit);
+              const available = Math.max(limit - spent, 0);
+              const percentage = limit > 0 ? (spent / limit) * 100 : 0;
+              const exceeded = spent > limit;
+
+              return (
+                <article
+                  key={budget.budget_id}
+                  className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#1b2b21]">
+                      {category?.name ?? "Categoría"}
+                    </p>
+                    <span
+                      className={`planner-pill ${
+                        exceeded ? "danger" : percentage >= 80 ? "warn" : ""
+                      }`}
+                    >
+                      {Math.round(percentage)}%
+                    </span>
+                  </div>
+                  <ProgressMeter
+                    label={`Avance de ${category?.name ?? "Categoría"}`}
+                    percent={percentage}
+                    exceeded={exceeded}
+                    abovePace={percentage >= 80}
+                  />
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <span className="text-[#66756b]">Asignado</span>
+                      <p className="mt-0.5 font-bold text-[#1b2b21]">
+                        {formatMoney(limit, budget.currency_code)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[#66756b]">Gastado</span>
+                      <p className="mt-0.5 font-bold text-[#1b2b21]">
+                        {formatMoney(spent, budget.currency_code)}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[#66756b]">
+                        {exceeded ? "Excedido" : "Disponible"}
+                      </span>
+                      <p
+                        className={`mt-0.5 font-bold ${
+                          exceeded ? "text-[#b42318]" : "text-[#1f6f54]"
+                        }`}
+                      >
+                        {formatMoney(exceeded ? spent - limit : available, budget.currency_code)}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+            {budgets.length === 0 && (
+              <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
+                No hay presupuestos personales en este mes.
               </p>
             )}
           </div>
-        </section>
+        </article>
+      </section>
 
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <div className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
+      {categories.length > 0 && (
+        <section className="planner-card mt-4">
+          <div className="planner-card-header">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-                Presupuesto
-              </p>
-              <h2 className="mt-2 text-lg font-semibold">{capitalizedMonth}</h2>
+              <p className="planner-eyebrow">Organización</p>
+              <h2>Categorías registradas</h2>
             </div>
-            <div>
-              <h2 className="text-lg font-semibold">Avance por categoría</h2>
-              <div className="mt-4 space-y-3">
-                {budgets.map((budget) => {
-                  const category = categoryById.get(budget.category_id);
-                  const spent = Number(budget.spent);
-                  const limit = Number(budget.amount_limit);
-                  const available = Math.max(limit - spent, 0);
-                  const percentage = limit > 0 ? Math.round((spent / limit) * 100) : 0;
-
-                  return (
-                    <article
-                      key={budget.budget_id}
-                      className="rounded-xl border border-[#edf0ec] p-4"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <p className="text-sm font-medium text-[#405247]">
-                          {category?.name ?? "Categoría"}
-                        </p>
-                        <span className="text-sm font-semibold text-[#477052]">
-                          {percentage}%
-                        </span>
-                      </div>
-                      <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
-                        <div>
-                          <p className="text-xs text-[#7a877e]">Asignado</p>
-                          <p className="mt-1 font-semibold">{formatMoney(limit, budget.currency_code)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-[#7a877e]">Gastado</p>
-                          <p className="mt-1 font-semibold">{formatMoney(spent, budget.currency_code)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-[#7a877e]">Disponible</p>
-                          <p className="mt-1 font-semibold">{formatMoney(available, budget.currency_code)}</p>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-                {budgets.length === 0 && (
-                  <p className="rounded-xl bg-[#fafbf9] px-4 py-5 text-sm text-[#7a877e]">
-                    No hay presupuestos personales en este mes.
-                  </p>
-                )}
-              </div>
-            </div>
+            <span className="planner-pill neutral">{categories.length}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {categories.map((category) => (
+              <span
+                key={category.id}
+                className={`planner-pill ${category.kind === "income" ? "" : "neutral"}`}
+              >
+                {category.name} · {category.kind === "income" ? "Ingreso" : "Gasto"}
+              </span>
+            ))}
           </div>
         </section>
-      </div>
-    </main>
+      )}
+    </div>
   );
 }

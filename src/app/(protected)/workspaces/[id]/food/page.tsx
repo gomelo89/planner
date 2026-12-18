@@ -18,6 +18,8 @@ import {
   ShoppingListItemRow,
 } from "./food-forms";
 import { Modal } from "@/components/modal";
+import { ProgressMeter } from "@/components/charts";
+import { IconArrowLeft, IconFood, IconPlus, IconWallet } from "@/components/icons";
 
 type FoodPageProps = {
   params: Promise<{ id: string }>;
@@ -39,16 +41,10 @@ function isMealType(value: string): value is MealType {
 
 function parsePeriodStart(month: string) {
   const match = /^(\d{4})-(\d{2})$/.exec(month);
-  if (!match) {
-    return null;
-  }
-
+  if (!match) return null;
   const year = Number(match[1]);
   const monthNumber = Number(match[2]);
-  if (year < 2000 || year > 2100 || monthNumber < 1 || monthNumber > 12) {
-    return null;
-  }
-
+  if (year < 2000 || year > 2100 || monthNumber < 1 || monthNumber > 12) return null;
   return `${match[1]}-${match[2]}-01`;
 }
 
@@ -58,19 +54,10 @@ function getNextPeriodStart(periodStart: string) {
 }
 
 function parsePlanIngredients(value: unknown): MealIngredient[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
+  if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
-    if (!isRecord(item)) {
-      return [];
-    }
-
-    if (typeof item.name !== "string" || typeof item.measure !== "string") {
-      return [];
-    }
-
+    if (!isRecord(item)) return [];
+    if (typeof item.name !== "string" || typeof item.measure !== "string") return [];
     return [{ name: item.name, measure: item.measure }];
   });
 }
@@ -81,13 +68,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export default function HouseholdFoodPage({ params, searchParams }: FoodPageProps) {
   return (
-    <Suspense
-      fallback={
-        <main className="grid min-h-screen place-items-center bg-[#f4f6f2] text-sm text-[#68776d]">
-          Cargando alimentación...
-        </main>
-      }
-    >
+    <Suspense fallback={<div className="planner-loading">Cargando alimentación...</div>}>
       <HouseholdFood params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -102,7 +83,6 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
   const monthError = requestedMonth !== undefined && periodStart === null;
   const safeMonth = periodStart ? month : currentMonth;
   const safePeriodStart = parsePeriodStart(safeMonth);
-
   if (!safePeriodStart) {
     throw new Error("No se pudo determinar el mes de la lista de mercado.");
   }
@@ -116,12 +96,8 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     .eq("id", id)
     .maybeSingle();
 
-  if (workspaceError) {
-    throw workspaceError;
-  }
-  if (!workspace || workspace.kind !== "household") {
-    notFound();
-  }
+  if (workspaceError) throw workspaceError;
+  if (!workspace || workspace.kind !== "household") notFound();
 
   const [
     itemsResult,
@@ -177,30 +153,27 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     readPermissionResult,
     managePermissionResult,
   ]) {
-    if (result.error) {
-      throw result.error;
-    }
+    if (result.error) throw result.error;
   }
 
   if (!readPermissionResult.data) {
     return (
-      <main className="min-h-screen bg-[#f4f6f2] px-5 py-8 text-[#1b2b21] sm:px-8">
-        <div className="mx-auto max-w-4xl rounded-2xl border border-[#e3e9e1] bg-white p-6">
-          <p className="text-sm text-[#68776d]">
-            No tienes permiso para consultar la lista de mercado de este hogar.
-          </p>
-          <Link
-            href={`/workspaces/${id}`}
-            className="mt-4 inline-flex text-sm font-medium text-[#477052] hover:underline"
-          >
-            Volver al hogar
-          </Link>
-        </div>
-      </main>
+      <div className="planner-card">
+        <p className="planner-empty">
+          No tienes permiso para consultar la lista de mercado de este hogar.
+        </p>
+        <Link href={`/workspaces/${id}`} className="planner-back-link mt-3 mb-0">
+          <IconArrowLeft size={15} />
+          <span>Volver al hogar</span>
+        </Link>
+      </div>
     );
   }
 
   const items = itemsResult.data ?? [];
+  const purchasedCount = items.filter((item) => item.is_purchased).length;
+  const purchasedPercent = items.length > 0 ? (purchasedCount / items.length) * 100 : 0;
+
   const canManage = Boolean(managePermissionResult.data && membershipResult.data);
   const allMemberships = allMembershipsResult.data ?? [];
   const membershipUserIds = [
@@ -225,6 +198,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     id: membership.id,
     label: profileByMembershipId.get(membership.id) || "Miembro del hogar",
   }));
+
   const searchableItems = items.filter((item) => resolveMealDbIngredient(item.name) !== null);
   const unsupportedItemCount = items.length - searchableItems.length;
   const selectedIngredientId = firstValue(query.ingredientId);
@@ -258,12 +232,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     }
   }
 
-  if (
-    searchRequested &&
-    !searchError &&
-    meal &&
-    resolvedIngredient
-  ) {
+  if (searchRequested && !searchError && meal && resolvedIngredient) {
     const result = await searchMealDbRecipes(resolvedIngredient, meal);
     if (result.status === "error") {
       apiError = result.message;
@@ -292,88 +261,135 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
   const defaultPlanDate = safeMonth === currentMonth ? today : safePeriodStart;
 
   return (
-    <main>
-      <div>
-        <Link
-          href={`/workspaces/${id}`}
-          className="text-sm font-medium text-[#477052] hover:underline"
-        >
-          ← Volver a {workspace.name}
-        </Link>
-        <header className="mt-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Alimentación del hogar
-          </p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">{workspace.name}</h1>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            Organiza el mercado mensual, explora recetas y agrégalas al plan de comidas.
-          </p>
-        </header>
+    <div>
+      <Link href={`/workspaces/${id}`} className="planner-back-link">
+        <IconArrowLeft size={15} />
+        <span>Volver a {workspace.name}</span>
+      </Link>
 
-        {canManage && (
-          <nav className="basic-subnav" aria-label="Acciones de alimentación">
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Alimentación · {capitalizedMonth}</p>
+          <h1>Mercado y recetas</h1>
+          <p>{workspace.name}</p>
+        </div>
+        <form action={`/workspaces/${id}/food`} method="get" className="planner-month-form">
+          <input
+            aria-label="Cambiar mes"
+            defaultValue={safeMonth}
+            max="2100-12"
+            min="2000-01"
+            name="month"
+            type="month"
+          />
+          <button type="submit">Ver mes</button>
+        </form>
+      </header>
+
+      {canManage && (
+        <nav className="basic-subnav" aria-label="Acciones de alimentación">
+          <Modal
+            buttonLabel="Agregar producto"
+            title="Agregar producto al mercado"
+            buttonClassName="basic-button basic-button-primary"
+            icon={<IconPlus size={17} />}
+          >
+            <AddShoppingItemForm workspaceId={id} month={safeMonth} />
+          </Modal>
+          {items.length > 0 && (
             <Modal
-              buttonLabel="Agregar producto"
-              title="Agregar producto al mercado"
-              buttonClassName="basic-button basic-button-primary"
+              buttonLabel="Finalizar compra"
+              title="Registrar compra de mercado"
+              buttonClassName="basic-button"
+              icon={<IconWallet size={17} />}
             >
-              <AddShoppingItemForm workspaceId={id} month={safeMonth} />
+              <FinalizePurchaseForm
+                workspaceId={id}
+                month={safeMonth}
+                members={purchaseMembers}
+                today={today}
+                currency={workspace.default_currency ?? "COP"}
+              />
             </Modal>
-            {items.length > 0 && (
-              <Modal
-                buttonLabel="Finalizar compra"
-                title="Registrar compra de mercado"
-                buttonClassName="basic-button"
-              >
-                <FinalizePurchaseForm
-                  workspaceId={id}
-                  month={safeMonth}
-                  members={purchaseMembers}
-                  today={today}
-                  currency={workspace.default_currency ?? "COP"}
-                />
-              </Modal>
-            )}
-          </nav>
-        )}
+          )}
+          {searchableItems.length > 0 && (
+            <Modal
+              buttonLabel="Buscar recetas"
+              title="Explorar recetas"
+              subtitle="Filtra por ingrediente de tu lista de mercado."
+              buttonClassName="basic-button"
+              icon={<IconFood size={17} />}
+            >
+              <form action={`/workspaces/${id}/food`} method="get" className="planner-form">
+                <input name="month" type="hidden" value={safeMonth} />
+                <label>
+                  <span>Comida</span>
+                  <select defaultValue={meal ?? "lunch"} name="meal">
+                    <option value="breakfast">Desayuno</option>
+                    <option value="lunch">Almuerzo</option>
+                    <option value="dinner">Cena</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Ingrediente principal</span>
+                  <select
+                    defaultValue={selectedItem?.id ?? ""}
+                    name="ingredientId"
+                    required
+                  >
+                    {searchableItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>Porciones</span>
+                  <input
+                    defaultValue={servings >= 1 && servings <= 20 ? servings : 4}
+                    max="20"
+                    min="1"
+                    name="servings"
+                    type="number"
+                  />
+                </label>
+                <button type="submit">Buscar recetas</button>
+              </form>
+            </Modal>
+          )}
+        </nav>
+      )}
 
-        <section className="mt-7 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      {monthError && (
+        <p className="planner-form-message error mb-4" role="alert">
+          El mes indicado no es válido; se muestra el mes actual.
+        </p>
+      )}
+
+      <section className="planner-dashboard-grid">
+        <article className="planner-card">
+          <div className="planner-card-header">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-                Lista de mercado
-              </p>
-              <h2 className="mt-2 text-lg font-semibold">{capitalizedMonth}</h2>
+              <p className="planner-eyebrow">Lista de mercado</p>
+              <h2>{capitalizedMonth}</h2>
             </div>
-            <form action={`/workspaces/${id}/food`} method="get" className="flex items-end gap-2">
-              <label className="block">
-                <span className="text-xs font-medium text-[#68776d]">Cambiar mes</span>
-                <input
-                  className="mt-1 rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3 py-2 text-sm"
-                  defaultValue={safeMonth}
-                  max="2100-12"
-                  min="2000-01"
-                  name="month"
-                  type="month"
-                />
-              </label>
-              <button
-                className="rounded-xl border border-[#cbd9cb] px-3 py-2 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef]"
-                type="submit"
-              >
-                Ver
-              </button>
-            </form>
+            <span className="planner-pill">
+              {purchasedCount}/{items.length} comprados
+            </span>
           </div>
 
-          {monthError && (
-            <p className="mt-3 text-sm text-red-700" role="alert">
-              El mes indicado no es válido; se muestra el mes actual.
-            </p>
+          {items.length > 0 && (
+            <div className="mb-4">
+              <ProgressMeter
+                label="Avance de lista de mercado"
+                percent={purchasedPercent}
+              />
+            </div>
           )}
 
           {items.length > 0 ? (
-            <ul className="mt-5 divide-y divide-[#edf0ec]">
+            <ul className="divide-y divide-[#ecf0ea]">
               {items.map((item) => (
                 <ShoppingListItemRow
                   key={item.id}
@@ -386,210 +402,147 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
               ))}
             </ul>
           ) : (
-            <p className="mt-5 rounded-xl bg-[#fafbf9] px-4 py-5 text-sm text-[#7a877e]">
+            <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
               {canManage
-                ? "Todavía no hay productos para este mes. Agrega lo que planeas comprar."
+                ? "Todavía no hay productos para este mes. Usa «Agregar producto»."
                 : "Todavía no hay productos en la lista de este mes."}
             </p>
           )}
-        </section>
-
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Recetas
-          </p>
-          <h2 className="mt-2 text-lg font-semibold">Busca una idea y agrégala al plan</h2>
-          <p className="mt-2 text-sm leading-6 text-[#68776d]">
-            TheMealDB busca por un ingrediente principal. Las recetas se presentan en español
-            mediante traducción automática; si la traducción falla, se conserva el texto original.
-            Para desayuno también filtramos la categoría Breakfast; almuerzo y cena se buscan por
-            ingrediente.
-          </p>
-
-          {items.length > 0 ? (
-            <form
-              action={`/workspaces/${id}/food`}
-              method="get"
-              className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_130px_auto] sm:items-end"
-            >
-              <input name="month" type="hidden" value={safeMonth} />
-              <label className="block">
-                <span className="text-sm font-medium text-[#405247]">Comida</span>
-                <select
-                  className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-                  defaultValue={meal ?? "lunch"}
-                  name="meal"
-                >
-                  <option value="breakfast">Desayuno</option>
-                  <option value="lunch">Almuerzo</option>
-                  <option value="dinner">Cena</option>
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium text-[#405247]">Ingrediente principal</span>
-                <select
-                  className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-                  defaultValue={selectedItem?.id ?? ""}
-                  name="ingredientId"
-                  required
-                >
-                  {searchableItems.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block">
-                <span className="text-sm font-medium text-[#405247]">Porciones</span>
-                <input
-                  className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-                  defaultValue={servings >= 1 && servings <= 20 ? servings : 4}
-                  max="20"
-                  min="1"
-                  name="servings"
-                  type="number"
-                />
-              </label>
-              <button
-                className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-                disabled={searchableItems.length === 0}
-                type="submit"
-              >
-                Buscar recetas
-              </button>
-            </form>
-          ) : (
-            <p className="mt-4 text-sm text-[#7a877e]">
-              Agrega productos a la lista para buscar recetas.
-            </p>
-          )}
-
           {unsupportedItemCount > 0 && (
-            <p className="mt-3 text-xs leading-5 text-[#7a877e]">
-              {unsupportedItemCount} producto(s) aún no tienen equivalencia configurada para la
-              búsqueda de TheMealDB.
+            <p className="mt-3 text-xs text-[#66756b]">
+              {unsupportedItemCount} producto(s) aún no tienen equivalencia para búsqueda de
+              recetas.
             </p>
           )}
+        </article>
+
+        <article className="planner-card">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Plan de comidas</p>
+              <h2>{capitalizedMonth}</h2>
+            </div>
+            <span className="planner-pill neutral">{planItems.length}</span>
+          </div>
+          <div className="space-y-3">
+            {planItems.map((entry) => (
+              <MealPlanEntryCard key={entry.id} workspaceId={id} entry={entry} />
+            ))}
+            {planItems.length === 0 && (
+              <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
+                Todavía no hay recetas en el plan de este mes.
+              </p>
+            )}
+          </div>
+        </article>
+      </section>
+
+      {(searchRequested || searchError || apiError || recipes.length > 0) && (
+        <section className="planner-card mt-4">
+          <div className="planner-card-header">
+            <div>
+              <p className="planner-eyebrow">Resultados</p>
+              <h2>
+                Recetas para {selectedItem?.name ?? "el ingrediente"}
+              </h2>
+            </div>
+          </div>
+
           {searchError && (
-            <p className="mt-4 text-sm text-red-700" role="alert">
+            <p className="planner-form-message error" role="alert">
               {searchError}
             </p>
           )}
           {apiError && (
-            <p className="mt-4 text-sm text-red-700" role="alert">
+            <p className="planner-form-message error" role="alert">
               {apiError}
             </p>
           )}
-
-          {searchRequested && !searchError && !apiError && recipes.length === 0 && (
-            <p className="mt-5 rounded-xl bg-[#fafbf9] px-4 py-5 text-sm text-[#7a877e]">
-              No encontramos recetas con ese ingrediente y tipo de comida. Prueba otro producto.
+          {unavailableDetails > 0 && (
+            <p className="mt-3 text-sm text-amber-800" role="status">
+              No se pudieron cargar los detalles de {unavailableDetails} receta(s).
             </p>
           )}
-
-          {unavailableDetails > 0 && (
-            <p className="mt-4 text-sm text-amber-800" role="status">
-              No se pudieron cargar los detalles de {unavailableDetails} receta(s); las demás sí
-              están disponibles.
+          {searchRequested && !searchError && !apiError && recipes.length === 0 && (
+            <p className="planner-empty">
+              No encontramos recetas con ese ingrediente y tipo de comida.
             </p>
           )}
 
           {recipes.length > 0 && (
-            <>
-              <p className="mt-5 text-sm text-[#68776d]">
-                Mostrando hasta {recipes.length} resultados para{" "}
-                {selectedItem?.name ?? "el ingrediente seleccionado"}.
-              </p>
-              <div className="mt-3 space-y-4">
-                {recipes.map((recipe) => (
-                  <article
-                    key={recipe.id}
-                    className="rounded-xl border border-[#edf0ec] p-4"
-                    lang="es"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-[#304539]">{recipe.nameEs || recipe.name}</h3>
-                        {(recipe.areaEs || recipe.area) && (
-                          <p className="mt-1 text-xs text-[#758279]">
-                            Origen: {recipe.areaEs || recipe.area}
-                          </p>
-                        )}
-                      </div>
-                      <a
-                        className="text-sm font-medium text-[#477052] hover:underline"
-                        href={recipe.sourceUrl}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        Ver fuente ↗
-                      </a>
-                    </div>
-                    <details className="mt-3">
-                      <summary className="cursor-pointer text-sm font-medium text-[#405247]">
-                        Ingredientes e instrucciones
-                      </summary>
-                      <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#68776d]">
-                        {recipe.ingredients.map((ingredient, index) => (
-                          <li key={`${ingredient.name}-${index}`}>
-                            {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
-                          </li>
-                        ))}
-                      </ul>
-                      {recipe.instructions && (
-                        <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#68776d]">
-                          {recipe.instructions}
+            <div className="mt-3 space-y-3">
+              {recipes.map((recipe) => (
+                <article
+                  key={recipe.id}
+                  className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
+                  lang="es"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-[#1b2b21]">
+                        {recipe.nameEs || recipe.name}
+                      </h3>
+                      {(recipe.areaEs || recipe.area) && (
+                        <p className="mt-0.5 text-xs text-[#66756b]">
+                          Origen: {recipe.areaEs || recipe.area}
                         </p>
                       )}
-                    </details>
-                    {canManage && meal && (
-                      <MealPlanForm
-                        workspaceId={id}
-                        recipeId={recipe.id}
-                        month={safeMonth}
-                        defaultDate={defaultPlanDate}
-                        defaultMealType={meal}
-                        defaultServings={servings >= 1 && servings <= 20 ? servings : 4}
-                      />
+                    </div>
+                    <a
+                      className="text-xs font-bold text-[#1f6f54] hover:underline"
+                      href={recipe.sourceUrl}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Ver fuente ↗
+                    </a>
+                  </div>
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-xs font-bold text-[#3f5246]">
+                      Ver ingredientes e instrucciones
+                    </summary>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#5b6a60]">
+                      {recipe.ingredients.map((ingredient, index) => (
+                        <li key={`${ingredient.name}-${index}`}>
+                          {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
+                        </li>
+                      ))}
+                    </ul>
+                    {recipe.instructions && (
+                      <p className="mt-3 whitespace-pre-line text-xs leading-6 text-[#5b6a60]">
+                        {recipe.instructions}
+                      </p>
                     )}
-                  </article>
-                ))}
-              </div>
-            </>
+                  </details>
+                  {canManage && meal && (
+                    <MealPlanForm
+                      workspaceId={id}
+                      recipeId={recipe.id}
+                      month={safeMonth}
+                      defaultDate={defaultPlanDate}
+                      defaultMealType={meal}
+                      defaultServings={servings >= 1 && servings <= 20 ? servings : 4}
+                    />
+                  )}
+                </article>
+              ))}
+            </div>
           )}
 
-          <p className="mt-5 text-xs leading-5 text-[#7a877e]">
-            Recetas y datos proporcionados por{" "}
+          <p className="mt-4 text-xs text-[#66756b]">
+            Datos de{" "}
             <a
-              className="font-medium text-[#477052] hover:underline"
+              className="font-semibold text-[#1f6f54] hover:underline"
               href="https://www.themealdb.com/"
               rel="noopener noreferrer"
               target="_blank"
             >
               TheMealDB
             </a>
-            . Al abrir “Ver fuente” saldrás a su página original.
+            .
           </p>
         </section>
-
-        <section className="mt-5 rounded-2xl border border-[#e3e9e1] bg-white p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#758279]">
-            Plan de comidas
-          </p>
-          <h2 className="mt-2 text-lg font-semibold">{capitalizedMonth}</h2>
-          <div className="mt-4 space-y-3">
-            {planItems.map((entry) => (
-              <MealPlanEntryCard key={entry.id} workspaceId={id} entry={entry} />
-            ))}
-            {planItems.length === 0 && (
-              <p className="rounded-xl bg-[#fafbf9] px-4 py-5 text-sm text-[#7a877e]">
-                Todavía no hay recetas en el plan de este mes.
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-    </main>
+      )}
+    </div>
   );
 }
