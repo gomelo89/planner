@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { LogoutButton } from "@/components/logout-button";
+import { ThemeSettings } from "@/components/theme-settings";
 import {
   IconBell,
   IconBriefcase,
@@ -204,6 +205,7 @@ export function AppShell({
           </nav>
 
           <div className="app-header-actions">
+            <ThemeSettings />
             <Link
               href="/notifications"
               className="app-icon-link"
