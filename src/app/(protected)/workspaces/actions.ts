@@ -11,6 +11,66 @@ export type MemberFormState = {
   message: string;
 };
 
+export type MembershipAccessState = {
+  status: "idle" | "success" | "error";
+  message: string;
+};
+
+export async function updateHouseholdMembershipAccess(
+  workspaceId: string,
+  membershipId: string,
+  _previousState: MembershipAccessState,
+  formData: FormData,
+): Promise<MembershipAccessState> {
+  await requireUser();
+  if (!(await isCurrentUserSuperadmin())) {
+    return { status: "error", message: "Solo el superadministrador puede cambiar estos permisos." };
+  }
+
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(workspaceId) || !uuidPattern.test(membershipId)) {
+    return { status: "error", message: "El identificador no es válido." };
+  }
+
+  const roleCode = String(formData.get("roleCode") ?? "");
+  const status = String(formData.get("status") ?? "");
+  if (!(["admin", "member"] as const).includes(roleCode as "admin" | "member")) {
+    return { status: "error", message: "Selecciona un rol válido." };
+  }
+  if (!(["active", "suspended", "revoked"] as const).includes(status as "active" | "suspended" | "revoked")) {
+    return { status: "error", message: "Selecciona un estado válido." };
+  }
+
+  const supabase = await createClient();
+  const { data: role, error: roleError } = await supabase
+    .from("roles")
+    .select("id")
+    .eq("workspace_id", workspaceId)
+    .eq("scope", "workspace")
+    .eq("code", roleCode)
+    .maybeSingle();
+  if (roleError) return { status: "error", message: roleError.message };
+  if (!role) return { status: "error", message: "No se encontró ese rol para el hogar." };
+
+  const { data: updatedMembership, error: updateError } = await supabase
+    .from("workspace_memberships")
+    .update({
+      role_id: role.id,
+      status,
+    })
+    .eq("id", membershipId)
+    .eq("workspace_id", workspaceId)
+    .select("id")
+    .maybeSingle();
+
+  if (updateError) return { status: "error", message: updateError.message };
+  if (!updatedMembership) return { status: "error", message: "No se encontró la membresía del hogar." };
+
+  revalidatePath(`/workspaces/${workspaceId}`);
+  revalidatePath("/workspaces");
+  return { status: "success", message: "Permisos del miembro actualizados." };
+}
+
 export async function addHouseholdMember(
   workspaceId: string,
   _previousState: MemberFormState,

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { isCurrentUserSuperadmin, requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MemberForm } from "../member-form";
+import { MembershipAccessForm } from "./membership-access-form";
 import { Modal } from "@/components/modal";
 import {
   IconArrowLeft,
@@ -29,6 +30,7 @@ export default function WorkspacePage({ params }: WorkspacePageProps) {
 async function WorkspaceDetails({ params }: WorkspacePageProps) {
   const { id } = await params;
   const user = await requireUser();
+  const isSuperadmin = await isCurrentUserSuperadmin();
   const supabase = await createClient();
   const { data: workspace, error: workspaceError } = await supabase
     .from("workspaces")
@@ -47,7 +49,7 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
     .eq("status", "active")
     .maybeSingle();
   if (ownMembershipError) throw ownMembershipError;
-  if (!ownMembership) notFound();
+  if (!ownMembership && !isSuperadmin) notFound();
 
   const { data: memberships, error: membershipsError } = await supabase
     .from("workspace_memberships")
@@ -56,13 +58,12 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
     .order("created_at", { ascending: true });
   if (membershipsError) throw membershipsError;
 
-  const [rolesResult, isSuperadmin, permissionResult, activityResult] = await Promise.all([
+  const [rolesResult, permissionResult, activityResult] = await Promise.all([
     supabase
       .from("roles")
       .select("id, code, name")
       .eq("scope", "workspace")
       .eq("workspace_id", id),
-    isCurrentUserSuperadmin(),
     supabase.rpc("has_workspace_permission", {
       p_workspace_id: id,
       p_permission_code: "members:manage",
@@ -200,6 +201,12 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
           </div>
           <span className="planner-pill neutral">{memberships.length}</span>
         </div>
+        {isSuperadmin && (
+          <p className="mb-2 text-xs leading-5 text-[#68776d]">
+            El rol Administrador concede los permisos de gestión del hogar. Desde aquí
+            puedes cambiar el rol y activar o suspender el acceso de cada miembro.
+          </p>
+        )}
         <div className="divide-y divide-[#ecf0ea]">
           {memberships.map((membership) => (
             <div
@@ -214,6 +221,14 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
                   {roleById.get(membership.role_id) || "Rol"}
                 </span>
                 <span className="planner-pill neutral">{membership.status}</span>
+                {isSuperadmin && (
+                  <MembershipAccessForm
+                    workspaceId={id}
+                    membershipId={membership.id}
+                    roleCode={rolesResult.data.find((role) => role.id === membership.role_id)?.code || "member"}
+                    status={membership.status}
+                  />
+                )}
               </div>
             </div>
           ))}
