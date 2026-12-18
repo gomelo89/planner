@@ -4,78 +4,37 @@ import { LoginForm } from "./login-form";
 export default function LoginPage() {
   return (
     <main className="login-page">
-      <section className="login-card">
-        <h1>Planner</h1>
-        <p>Inicia sesión en tu cuenta.</p>
-        <Suspense fallback={<p>Cargando...</p>}>
-          <LoginForm />
-        </Suspense>
+      <section className="login-visual" aria-label="Planner, organiza tu día">
+        <div className="login-brand">
+          <span className="login-brand-mark" aria-hidden="true">P</span>
+          <span>Planner</span>
+        </div>
+        <div className="login-visual-copy">
+          <span>Un paso a la vez</span>
+          <h2>Haz espacio para lo importante.</h2>
+          <p>Tus tareas, tus planes y tus finanzas, en un solo lugar.</p>
+        </div>
+        <a
+          className="login-photo-credit"
+          href="https://unsplash.com/photos/a-large-body-of-water-surrounded-by-a-forest-RtuajeurbYY"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Foto de Mehdi Ben en Unsplash
+        </a>
       </section>
-      <style>{`
-        .login-page {
-          min-height: 100vh;
-          display: grid;
-          place-items: center;
-          padding: 24px;
-          background: #f6f7f8;
-        }
 
-        .login-card {
-          width: 100%;
-          max-width: 390px;
-          border: 1px solid #e5e7eb;
-          border-radius: 12px;
-          background: #ffffff;
-          padding: 28px;
-        }
-
-        .login-card h1 {
-          margin: 0;
-          font-size: 24px;
-        }
-
-        .login-card > p {
-          margin: 8px 0 20px;
-          color: #68707d;
-          font-size: 14px;
-        }
-
-        .login-card form {
-          display: grid;
-          gap: 14px;
-        }
-
-        .login-card label {
-          display: grid;
-          gap: 6px;
-          font-size: 14px;
-          font-weight: 600;
-        }
-
-        .login-card input {
-          width: 100%;
-          height: 42px;
-          border: 1px solid #dfe3e8;
-          border-radius: 8px;
-          background: #ffffff;
-          padding: 0 10px;
-        }
-
-        .login-card button {
-          height: 42px;
-          border: 0;
-          border-radius: 8px;
-          background: #1f6f54;
-          color: #ffffff;
-          cursor: pointer;
-          font-weight: 700;
-        }
-
-        .login-card button:disabled {
-          cursor: not-allowed;
-          opacity: 0.6;
-        }
-      `}</style>
+      <section className="login-content" aria-labelledby="login-title">
+        <div className="login-card">
+          <span className="login-eyebrow">Bienvenido de nuevo</span>
+          <h1 id="login-title">Inicia sesión</h1>
+          <p className="login-intro">Continúa organizando lo que más importa.</p>
+          <Suspense fallback={<p className="login-loading">Cargando acceso...</p>}>
+            <LoginForm />
+          </Suspense>
+        </div>
+        <p className="login-note">Tu espacio personal para planear con claridad.</p>
+      </section>
     </main>
   );
 }
