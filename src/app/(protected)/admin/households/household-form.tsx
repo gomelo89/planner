@@ -1,7 +1,7 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { createHousehold, type HouseholdFormState } from "./actions";
 
 const initialState: HouseholdFormState = {
@@ -10,7 +10,7 @@ const initialState: HouseholdFormState = {
 };
 
 export function HouseholdForm() {
-  const [state, formAction, isPending] = useActionState(createHousehold, initialState);
+  const [state, formAction, isPending] = useToastActionState(createHousehold, initialState);
 
   return (
     <form action={formAction} className="mt-6 space-y-4">

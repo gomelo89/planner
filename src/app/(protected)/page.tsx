@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ComparisonBarChart, DonutChart } from "@/components/charts";
+import { PersonalTaskCard } from "./personal/tasks/task-forms";
 import {
   IconArrowUpRight,
   IconBell,
@@ -77,7 +78,7 @@ export default async function GlobalDashboard() {
     accountId
       ? supabase
           .from("tasks")
-          .select("id, title, due_at, status, priority")
+          .select("id, title, description, due_at, status, priority")
           .eq("personal_account_id", accountId)
           .in("status", ["todo", "in_progress"])
           .order("due_at", { ascending: true, nullsFirst: false })
@@ -178,8 +179,6 @@ export default async function GlobalDashboard() {
     timeZone: "UTC",
   }).format(new Date(`${currentMonth}-01T00:00:00.000Z`));
   const capitalizedMonth = monthLabel[0].toUpperCase() + monthLabel.slice(1);
-  const today = new Date().toISOString().slice(0, 10);
-
   return (
     <div className="global-dashboard">
       <header className="planner-page-header">
@@ -384,41 +383,8 @@ export default async function GlobalDashboard() {
             </div>
             <Link href="/personal/tasks">Ver todas</Link>
           </div>
-          <div className="planner-task-list">
-            {personalTasks.map((task) => {
-              const isOverdue = task.due_at !== null && task.due_at.slice(0, 10) < today;
-              return (
-                <div key={task.id} className="planner-task-row">
-                  <div className="min-w-0">
-                    <strong>{task.title}</strong>
-                    {task.due_at && (
-                      <small className={isOverdue ? "font-semibold !text-[#b42318]" : ""}>
-                        {isOverdue ? "Vencida · " : ""}
-                        {new Intl.DateTimeFormat("es-CO", {
-                          dateStyle: "medium",
-                          timeZone: "UTC",
-                        }).format(new Date(task.due_at))}
-                      </small>
-                    )}
-                  </div>
-                  <span
-                    className={`planner-pill ${
-                      isOverdue
-                        ? "danger"
-                        : task.status === "in_progress"
-                          ? "warn"
-                          : ""
-                    }`}
-                  >
-                    {isOverdue
-                      ? "Vencida"
-                      : task.status === "in_progress"
-                        ? "En curso"
-                        : "Pendiente"}
-                  </span>
-                </div>
-              );
-            })}
+          <div className="planner-task-list dashboard-task-list">
+            {personalTasks.map((task) => <PersonalTaskCard key={task.id} task={task} />)}
             {personalTasks.length === 0 && (
               <p className="planner-empty">No tienes tareas personales pendientes.</p>
             )}

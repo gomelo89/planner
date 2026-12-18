@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import {
   createBusinessTask,
   updateBusinessTaskStatus,
@@ -34,7 +34,7 @@ export function BusinessTaskCreateForm({
   members: { id: string; label: string }[];
 }) {
   const action = createBusinessTask.bind(null, businessId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">
@@ -117,7 +117,7 @@ export function BusinessTaskStatusForm({
   priority?: string;
 }) {
   const action = updateBusinessTaskStatus.bind(null, businessId, taskId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">

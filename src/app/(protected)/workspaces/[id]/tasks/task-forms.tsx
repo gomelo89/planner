@@ -1,6 +1,7 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
+import { useState } from "react";
 
-import { useActionState } from "react";
 import {
   createHouseholdTask,
   updateHouseholdTaskStatus,
@@ -42,7 +43,17 @@ function ActionMessage({ state }: { state: TaskActionState }) {
 
 export function TaskCreateForm({ workspaceId, members }: TaskCreateFormProps) {
   const action = createHouseholdTask.bind(null, workspaceId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const allMembersSelected = members.length > 0 && assigneeIds.length === members.length;
+
+  function toggleMember(memberId: string) {
+    setAssigneeIds((current) =>
+      current.includes(memberId)
+        ? current.filter((id) => id !== memberId)
+        : [...current, memberId],
+    );
+  }
 
   return (
     <form action={formAction} className="mt-5 space-y-4">
@@ -67,17 +78,37 @@ export function TaskCreateForm({ workspaceId, members }: TaskCreateFormProps) {
         />
       </label>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Asignar a</span>
-          <select className={fieldClassName} defaultValue="" name="assigneeMembershipId">
-            <option value="">Sin asignar</option>
+        <fieldset className="task-assignee-picker">
+          <legend>Asignar a (opcional)</legend>
+          <label className="task-assignee-option all">
+            <input
+              type="checkbox"
+              checked={allMembersSelected}
+              disabled={members.length === 0}
+              onChange={() => setAssigneeIds(allMembersSelected ? [] : members.map((member) => member.id))}
+            />
+            <span>Todas las personas</span>
+          </label>
+          <div className="task-assignee-options">
             {members.map((member) => (
-              <option key={member.id} value={member.id}>
-                {member.label}
-              </option>
+              <label key={member.id} className="task-assignee-option">
+                <input
+                  type="checkbox"
+                  checked={assigneeIds.includes(member.id)}
+                  onChange={() => toggleMember(member.id)}
+                />
+                <span>{member.label}</span>
+              </label>
             ))}
-          </select>
-        </label>
+            {members.length === 0 && <span className="task-assignee-help">No hay miembros activos para asignar.</span>}
+          </div>
+          <span className="task-assignee-help">
+            {assigneeIds.length === 0 ? "Sin selección, quedará sin asignar." : `Asignada a ${assigneeIds.length} persona(s).`}
+          </span>
+          {assigneeIds.map((memberId) => (
+            <input key={memberId} type="hidden" name="assigneeMembershipIds" value={memberId} />
+          ))}
+        </fieldset>
         <label className="block">
           <span className="text-sm font-medium text-[#405247]">Fecha límite (opcional)</span>
           <input className={fieldClassName} name="dueOn" type="date" />
@@ -112,7 +143,7 @@ type TaskStatusFormProps = {
 
 export function TaskStatusForm({ workspaceId, taskId, status, priority = "normal" }: TaskStatusFormProps) {
   const action = updateHouseholdTaskStatus.bind(null, workspaceId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">

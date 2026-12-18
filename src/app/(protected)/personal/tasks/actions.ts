@@ -109,10 +109,35 @@ export async function updatePersonalTask(
     return { status: "error", message: "La tarea seleccionada no es válida." };
   }
 
-  const status = String(formData.get("status") ?? "");
-  const dueOn = String(formData.get("dueOn") ?? "");
+  let status = String(formData.get("status") ?? "");
+  let dueOn = String(formData.get("dueOn") ?? "");
+  const quickAction = String(formData.get("quickAction") ?? "");
+  const title = String(formData.get("title") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
   const priority = String(formData.get("priority") ?? "normal");
 
+  if (quickAction === "complete") status = "done";
+  if (quickAction === "cancel") status = "cancelled";
+  if (quickAction === "postpone") {
+    if (!isValidDate(dueOn)) {
+      return { status: "error", message: "Esta tarea no tiene una fecha límite para aplazar." };
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const baseDate = dueOn < today ? today : dueOn;
+    const nextDate = new Date(`${baseDate}T00:00:00.000Z`);
+    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+    dueOn = nextDate.toISOString().slice(0, 10);
+  }
+
+  if (quickAction && !["complete", "cancel", "postpone"].includes(quickAction)) {
+    return { status: "error", message: "La acción de tarea no es válida." };
+  }
+  if (!title || title.length > 160) {
+    return { status: "error", message: "El título debe tener entre 1 y 160 caracteres." };
+  }
+  if (description.length > 1500) {
+    return { status: "error", message: "La descripción no puede superar 1500 caracteres." };
+  }
   if (!taskStatuses.includes(status as PersonalTaskStatus)) {
     return { status: "error", message: "Selecciona un estado válido." };
   }
@@ -127,6 +152,8 @@ export async function updatePersonalTask(
   const { data: task, error } = await context.supabase
     .from("tasks")
     .update({
+      title,
+      description: description || null,
       status: nextStatus,
       priority,
       due_at: dueOn ? `${dueOn}T23:59:59.999Z` : null,
@@ -147,5 +174,13 @@ export async function updatePersonalTask(
 
   revalidatePath("/personal/tasks");
   revalidatePath("/");
-  return { status: "success", message: "Tarea actualizada." };
+  const successMessage =
+    quickAction === "complete"
+      ? "Tarea completada."
+      : quickAction === "cancel"
+        ? "Tarea cancelada."
+        : quickAction === "postpone"
+          ? "Tarea aplazada un día."
+          : "Tarea actualizada.";
+  return { status: "success", message: successMessage };
 }

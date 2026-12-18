@@ -21,6 +21,8 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
       return;
     }
 
+    sessionStorage.removeItem("planner-welcome-shown");
+    setPending(false);
     router.replace("/login");
     router.refresh();
   }

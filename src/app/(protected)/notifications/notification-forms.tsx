@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import {
   markAllNotificationsRead,
   markNotificationRead,
@@ -14,7 +14,7 @@ const initialState: NotificationActionState = {
 
 export function MarkNotificationForm({ notificationId }: { notificationId: string }) {
   const action = markNotificationRead.bind(null, notificationId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction}>
@@ -38,7 +38,7 @@ export function MarkNotificationForm({ notificationId }: { notificationId: strin
 }
 
 export function MarkAllNotificationsForm() {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isPending] = useToastActionState(
     markAllNotificationsRead,
     initialState,
   );

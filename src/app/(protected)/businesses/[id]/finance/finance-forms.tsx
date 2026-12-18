@@ -1,6 +1,7 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import {
   createBusinessCategory,
   saveBusinessBudget,
@@ -28,7 +29,7 @@ export function BusinessCategoryForm({
   businessId: string;
 }) {
   const action = createBusinessCategory.bind(null, businessId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">
@@ -78,7 +79,7 @@ export function BusinessTransactionForm({
   currency: string;
 }) {
   const action = saveBusinessTransaction.bind(null, businessId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
   const [direction, setDirection] = useState<"income" | "expense">("expense");
   const categories = direction === "income" ? incomeCategories : expenseCategories;
 
@@ -168,7 +169,7 @@ export function BusinessBudgetForm({
   currency: string;
 }) {
   const action = saveBusinessBudget.bind(null, businessId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">

@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import {
   finalizeMonthlyPurchase,
   addShoppingListItem,
@@ -43,7 +43,7 @@ export function AddShoppingItemForm({
   month: string;
 }) {
   const action = addShoppingListItem.bind(null, workspaceId, month);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_140px_auto] sm:items-end">
@@ -107,12 +107,12 @@ export function ShoppingListItemRow({
   };
 }) {
   const toggleAction = setShoppingItemPurchased.bind(null, workspaceId, item.id);
-  const [purchaseState, purchaseFormAction, purchasePending] = useActionState(
+  const [purchaseState, purchaseFormAction, purchasePending] = useToastActionState(
     toggleAction,
     initialState,
   );
   const deleteAction = removeShoppingListItem.bind(null, workspaceId, item.id);
-  const [deleteState, deleteFormAction, deletePending] = useActionState(
+  const [deleteState, deleteFormAction, deletePending] = useToastActionState(
     deleteAction,
     initialState,
   );
@@ -193,7 +193,7 @@ export function MealPlanForm({
   const action = saveMealPlanEntry.bind(null, workspaceId, recipeId, month);
   const [year, monthNumber] = month.split("-").map(Number);
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-4 border-t border-[#edf0ec] pt-4">
@@ -261,7 +261,7 @@ export function FinalizePurchaseForm({
   currency: string;
 }) {
   const action = finalizeMonthlyPurchase.bind(null, workspaceId, month);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">
@@ -350,7 +350,7 @@ export function MealPlanEntryCard({
   };
 }) {
   const action = removeMealPlanEntry.bind(null, workspaceId, entry.id);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
   const dateLabel = new Intl.DateTimeFormat("es-CO", {
     dateStyle: "long",
     timeZone: "UTC",

@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import {
   withdrawBusinessProfit,
   type ProfitWithdrawalActionState,
@@ -22,7 +22,7 @@ export function WithdrawalForm({
   availableProfit: number;
 }) {
   const action = withdrawBusinessProfit.bind(null, businessId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
   const formattedAvailable = new Intl.NumberFormat("es-CO", {
     style: "currency",
     currency,

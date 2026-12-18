@@ -1,12 +1,12 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import { inviteUser, type InviteUserState } from "./actions";
 
 const initialState: InviteUserState = { status: "idle", message: "" };
 
 export function InviteUserForm() {
-  const [state, formAction, isPending] = useActionState(inviteUser, initialState);
+  const [state, formAction, isPending] = useToastActionState(inviteUser, initialState);
 
   return (
     <form action={formAction} className="mt-6 space-y-4">

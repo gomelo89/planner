@@ -2,17 +2,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { PersonalTaskCreateForm, PersonalTaskStatusForm } from "./task-forms";
+import { PersonalTaskCard, PersonalTaskCreateForm } from "./task-forms";
 import { Modal } from "@/components/modal";
 import { TaskDistributionBar } from "@/components/charts";
-import { IconArrowLeft, IconCalendar, IconPlus } from "@/components/icons";
-
-const statusLabels: Record<string, string> = {
-  todo: "Pendiente",
-  in_progress: "En curso",
-  done: "Completada",
-  cancelled: "Cancelada",
-};
+import { IconArrowLeft, IconPlus } from "@/components/icons";
 
 export default function PersonalTasksPage() {
   return (
@@ -61,79 +54,6 @@ async function PersonalTasks() {
   const upcomingTasks = openTasks.filter(
     (task) => task.due_at === null || task.due_at.slice(0, 10) > today,
   );
-
-  function formatDueDate(value: string) {
-    return new Intl.DateTimeFormat("es-CO", {
-      dateStyle: "medium",
-      timeZone: "UTC",
-    }).format(new Date(value));
-  }
-
-  function TaskCard({ task }: { task: (typeof personalTasks)[number] }) {
-    const isOverdue =
-      task.due_at !== null &&
-      task.status !== "done" &&
-      task.status !== "cancelled" &&
-      task.due_at.slice(0, 10) < today;
-
-    return (
-      <article className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-[#1b2b21]">{task.title}</h3>
-            {task.description && (
-              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#66756b]">
-                {task.description}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <span
-              className={`planner-pill ${
-                isOverdue
-                  ? "danger"
-                  : task.status === "in_progress"
-                    ? "warn"
-                    : task.status === "done"
-                      ? ""
-                      : "neutral"
-              }`}
-            >
-              {statusLabels[task.status] ?? task.status}
-            </span>
-            <span
-              className={`planner-pill ${
-                task.priority === "high" ? "danger" : task.priority === "low" ? "neutral" : ""
-              }`}
-            >
-              {task.priority === "high" ? "Alta" : task.priority === "low" ? "Baja" : "Normal"}
-            </span>
-          </div>
-        </div>
-        {task.due_at && (
-          <p
-            className={`mt-2.5 inline-flex items-center gap-1.5 text-xs ${
-              isOverdue ? "font-bold text-[#b42318]" : "text-[#66756b]"
-            }`}
-          >
-            <IconCalendar size={14} />
-            <span>
-              {isOverdue ? "Vencida: " : "Vence: "}
-              {formatDueDate(task.due_at)}
-            </span>
-          </p>
-        )}
-        <div className="mt-3 border-t border-[#e5ebe3] pt-3">
-          <PersonalTaskStatusForm
-            taskId={task.id}
-            status={task.status}
-            dueOn={task.due_at}
-            priority={task.priority}
-          />
-        </div>
-      </article>
-    );
-  }
 
   return (
     <div>
@@ -189,7 +109,7 @@ async function PersonalTasks() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {group.items.map((task) => (
-              <TaskCard key={task.id} task={task} />
+              <PersonalTaskCard key={task.id} task={task} />
             ))}
             {group.items.length === 0 && (
               <p className="planner-empty md:col-span-2">Sin tareas en esta sección.</p>
@@ -205,7 +125,7 @@ async function PersonalTasks() {
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           {closedTasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
+            <PersonalTaskCard key={task.id} task={task} />
           ))}
           {closedTasks.length === 0 && (
             <p className="planner-empty md:col-span-2">Aún no tienes tareas cerradas.</p>

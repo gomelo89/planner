@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import { investInBusiness, type CapitalActionState } from "./actions";
 
 const initialState: CapitalActionState = { status: "idle", message: "" };
@@ -14,7 +14,7 @@ export function InvestmentForm({
   businesses: { id: string; name: string; currency: string }[];
   today: string;
 }) {
-  const [state, formAction, isPending] = useActionState(investInBusiness, initialState);
+  const [state, formAction, isPending] = useToastActionState(investInBusiness, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">

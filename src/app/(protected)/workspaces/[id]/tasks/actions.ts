@@ -98,7 +98,13 @@ export async function createHouseholdTask(
 
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
-  const assigneeMembershipId = String(formData.get("assigneeMembershipId") ?? "");
+  const legacyAssigneeId = String(formData.get("assigneeMembershipId") ?? "");
+  const assigneeMembershipIds = [
+    ...new Set([
+      ...formData.getAll("assigneeMembershipIds").map((value) => String(value)),
+      ...(legacyAssigneeId ? [legacyAssigneeId] : []),
+    ].filter(Boolean)),
+  ];
   const dueOn = String(formData.get("dueOn") ?? "");
   const priority = String(formData.get("priority") ?? "normal");
 
@@ -108,8 +114,8 @@ export async function createHouseholdTask(
   if (description.length > 1500) {
     return { status: "error", message: "La descripción no puede superar 1500 caracteres." };
   }
-  if (assigneeMembershipId && !uuidPattern.test(assigneeMembershipId)) {
-    return { status: "error", message: "Selecciona una persona válida." };
+  if (assigneeMembershipIds.some((membershipId) => !uuidPattern.test(membershipId))) {
+    return { status: "error", message: "Selecciona una o más personas válidas." };
   }
   if (dueOn && !isValidDate(dueOn)) {
     return { status: "error", message: "Selecciona una fecha límite válida." };
@@ -118,31 +124,29 @@ export async function createHouseholdTask(
     return { status: "error", message: "Selecciona una prioridad válida." };
   }
 
-  if (assigneeMembershipId) {
-    const { data: assignee, error: assigneeError } = await context.supabase
+  if (assigneeMembershipIds.length > 0) {
+    const { data: assignees, error: assigneeError } = await context.supabase
       .from("workspace_memberships")
       .select("id")
-      .eq("id", assigneeMembershipId)
+      .in("id", assigneeMembershipIds)
       .eq("workspace_id", workspaceId)
-      .eq("status", "active")
-      .maybeSingle();
+      .eq("status", "active");
 
     if (assigneeError) {
       return { status: "error", message: assigneeError.message };
     }
-    if (!assignee) {
-      return { status: "error", message: "La persona asignada no es miembro activo de este hogar." };
+    if (assignees?.length !== assigneeMembershipIds.length) {
+      return { status: "error", message: "Todas las personas asignadas deben ser miembros activos de este hogar." };
     }
   }
 
-  const { error } = await context.supabase.from("tasks").insert({
-    workspace_id: workspaceId,
-    created_by_membership_id: context.membershipId,
-    assignee_membership_id: assigneeMembershipId || null,
-    title,
-    description: description || null,
-    due_at: dueOn ? `${dueOn}T23:59:59.999Z` : null,
-    priority,
+  const { error } = await context.supabase.rpc("create_household_task", {
+    p_workspace_id: workspaceId,
+    p_title: title,
+    p_description: description || null,
+    p_assignee_membership_ids: assigneeMembershipIds,
+    p_due_at: dueOn ? `${dueOn}T23:59:59.999Z` : null,
+    p_priority: priority,
   });
 
   if (error) {
@@ -213,11 +217,19 @@ export async function updateHouseholdTaskStatus(
     return { status: "error", message: "No se encontró la tarea en este hogar." };
   }
 
+  const { data: assignees, error: assigneesError } = await context.supabase
+    .from("task_assignees")
+    .select("membership_id")
+    .eq("task_id", taskId)
+    .eq("workspace_id", workspaceId);
+  if (assigneesError) return { status: "error", message: assigneesError.message };
+
   const canUpdateTask =
     manageResult.data ||
     (updateOwnResult.data &&
       (task.created_by_membership_id === context.membershipId ||
-        task.assignee_membership_id === context.membershipId));
+        task.assignee_membership_id === context.membershipId ||
+        assignees?.some((assignee) => assignee.membership_id === context.membershipId)));
 
   if (!canUpdateTask) {
     return { status: "error", message: "Solo puedes actualizar tareas tuyas o asignadas a ti." };

@@ -1,7 +1,7 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { createBusiness, type BusinessFormState } from "./actions";
 
 const initialState: BusinessFormState = {
@@ -10,7 +10,7 @@ const initialState: BusinessFormState = {
 };
 
 export function BusinessForm() {
-  const [state, formAction, isPending] = useActionState(createBusiness, initialState);
+  const [state, formAction, isPending] = useToastActionState(createBusiness, initialState);
 
   return (
     <form action={formAction} className="mt-6 space-y-4">

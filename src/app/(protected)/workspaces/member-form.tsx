@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import { addHouseholdMember, type MemberFormState } from "./actions";
 
 const initialState: MemberFormState = {
@@ -15,7 +15,7 @@ type MemberFormProps = {
 
 export function MemberForm({ workspaceId, allowAdminRole }: MemberFormProps) {
   const action = addHouseholdMember.bind(null, workspaceId);
-  const [state, formAction, isPending] = useActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">

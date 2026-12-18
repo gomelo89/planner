@@ -56,7 +56,7 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
     .order("created_at", { ascending: true });
   if (membershipsError) throw membershipsError;
 
-  const [rolesResult, isSuperadmin, permissionResult] = await Promise.all([
+  const [rolesResult, isSuperadmin, permissionResult, activityResult] = await Promise.all([
     supabase
       .from("roles")
       .select("id, code, name")
@@ -67,10 +67,17 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
       p_workspace_id: id,
       p_permission_code: "members:manage",
     }),
+    supabase
+      .from("household_activity")
+      .select("id, entity_type, entity_id, actor_name, summary, created_at")
+      .eq("workspace_id", id)
+      .order("created_at", { ascending: false })
+      .limit(12),
   ]);
 
   if (rolesResult.error) throw rolesResult.error;
   if (permissionResult.error) throw permissionResult.error;
+  if (activityResult.error) throw activityResult.error;
 
   const userIds = [...new Set(memberships.map((membership) => membership.user_id))];
   const { data: profiles, error: profilesError } =
@@ -144,6 +151,45 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
           <strong>Mercado y recetas</strong>
           <small>Lista mensual, recetas y plan de comidas.</small>
         </Link>
+      </section>
+
+      <section className="planner-card mb-4">
+        <div className="planner-card-header">
+          <div>
+            <p className="planner-eyebrow">Actividad compartida</p>
+            <h2>Reciente en el hogar</h2>
+          </div>
+          <span className="planner-pill neutral">{activityResult.data.length}</span>
+        </div>
+        {activityResult.data.length > 0 ? (
+          <ol className="household-activity-list">
+            {activityResult.data.map((activity) => (
+              <li key={activity.id}>
+                <Link
+                  href={activity.entity_type === "task" ? `/workspaces/${id}/tasks` : `/workspaces/${id}/budgets`}
+                  className="household-activity-item"
+                >
+                  <span className="household-activity-type">
+                    {activity.entity_type === "task" ? "Tarea" : "Movimiento"}
+                  </span>
+                  <span className="household-activity-copy">
+                    <strong>{activity.actor_name}</strong>
+                    <span>{activity.summary}</span>
+                  </span>
+                  <time dateTime={activity.created_at}>
+                    {new Intl.DateTimeFormat("es-CO", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: "America/Bogota",
+                    }).format(new Date(activity.created_at))}
+                  </time>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="planner-empty">Todavía no hay actividad reciente que puedas consultar.</p>
+        )}
       </section>
 
       <section className="planner-card">

@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import {
   activateExistingUser,
   type ActivateUserState,
@@ -12,7 +12,7 @@ const initialState: ActivateUserState = {
 };
 
 export function ActivateUserForm() {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isPending] = useToastActionState(
     activateExistingUser,
     initialState,
   );

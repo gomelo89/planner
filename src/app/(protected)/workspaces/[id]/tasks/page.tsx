@@ -104,6 +104,16 @@ async function HouseholdTasks({ params }: TasksPageProps) {
 
   const memberships = membershipsResult.data ?? [];
   const tasks = tasksResult.data ?? [];
+  const taskIds = tasks.map((task) => task.id);
+  const { data: taskAssigneeRows, error: taskAssigneeError } =
+    taskIds.length > 0
+      ? await supabase
+          .from("task_assignees")
+          .select("task_id, membership_id")
+          .eq("workspace_id", id)
+          .in("task_id", taskIds)
+      : { data: [], error: null };
+  if (taskAssigneeError) throw taskAssigneeError;
   const userIds = [...new Set(memberships.map((membership) => membership.user_id))];
   const { data: profiles, error: profilesError } =
     userIds.length > 0
@@ -121,6 +131,12 @@ async function HouseholdTasks({ params }: TasksPageProps) {
       },
     ]),
   );
+  const assigneesByTaskId = new Map<string, string[]>();
+  for (const assignment of taskAssigneeRows ?? []) {
+    const ids = assigneesByTaskId.get(assignment.task_id) ?? [];
+    ids.push(assignment.membership_id);
+    assigneesByTaskId.set(assignment.task_id, ids);
+  }
   const currentMembership = memberships.find((membership) => membership.user_id === user.id);
   const members = memberships.map((membership) => ({
     id: membership.id,
@@ -150,7 +166,8 @@ async function HouseholdTasks({ params }: TasksPageProps) {
         canUpdateOwn &&
           currentMembership &&
           (task.created_by_membership_id === currentMembership.id ||
-            task.assignee_membership_id === currentMembership.id),
+            task.assignee_membership_id === currentMembership.id ||
+            assigneesByTaskId.get(task.id)?.includes(currentMembership.id)),
       )
     );
   }
@@ -163,9 +180,13 @@ async function HouseholdTasks({ params }: TasksPageProps) {
   }
 
   function TaskCard({ task }: { task: (typeof tasks)[number] }) {
-    const assignee = task.assignee_membership_id
-      ? memberById.get(task.assignee_membership_id)?.label ?? "Miembro"
-      : "Sin asignar";
+    const taskAssigneeIds = assigneesByTaskId.get(task.id) ??
+      (task.assignee_membership_id ? [task.assignee_membership_id] : []);
+    const assignee = taskAssigneeIds.length === 0
+      ? "Sin asignar"
+      : memberships.length > 0 && taskAssigneeIds.length === memberships.length
+        ? "Todo el hogar"
+        : taskAssigneeIds.map((membershipId) => memberById.get(membershipId)?.label ?? "Miembro").join(", ");
     const creator = task.created_by_membership_id
       ? memberById.get(task.created_by_membership_id)?.label ?? "Miembro"
       : "Miembro";

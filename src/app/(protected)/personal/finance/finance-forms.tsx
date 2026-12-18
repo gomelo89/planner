@@ -1,6 +1,6 @@
 "use client";
+import { useToastActionState } from "@/components/toast-provider";
 
-import { useActionState } from "react";
 import { useState } from "react";
 import {
   createFinancialAccount,
@@ -32,7 +32,7 @@ function ActionMessage({ state }: { state: PersonalFinanceActionState }) {
 }
 
 export function FinancialAccountForm() {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isPending] = useToastActionState(
     createFinancialAccount,
     initialState,
   );
@@ -86,7 +86,7 @@ export function PersonalCategoryForm({
 }: {
   roots: { id: string; name: string; kind: string }[];
 }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isPending] = useToastActionState(
     createPersonalCategory,
     initialState,
   );
@@ -146,7 +146,7 @@ export function PersonalTransactionForm({
   expenseCategories: { id: string; label: string }[];
   today: string;
 }) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction, isPending] = useToastActionState(
     savePersonalTransaction,
     initialState,
   );
@@ -198,14 +198,29 @@ export function PersonalTransactionForm({
           <span className="text-sm font-medium text-[#405247]">
             Categoría de {direction === "income" ? "ingreso" : "gasto"}
           </span>
-          <select className={fieldClassName} name="categoryId" required>
-            <option value="">Selecciona una categoría</option>
+          <select
+            className={fieldClassName}
+            name="categoryId"
+            required
+            disabled={directionCategories.length === 0}
+          >
+            <option value="">
+              {directionCategories.length > 0
+                ? "Selecciona una categoría"
+                : `No hay categorías de ${direction === "income" ? "ingreso" : "gasto"}`}
+            </option>
             {directionCategories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.label}
               </option>
             ))}
           </select>
+          {directionCategories.length === 0 && (
+            <small className="mt-2 block text-xs leading-5 text-amber-800">
+              Primero crea una categoría de {direction === "income" ? "ingreso" : "gasto"}
+              con el botón «Categoría» de Mis finanzas. Cada movimiento debe pertenecer a una categoría.
+            </small>
+          )}
         </label>
         <label className="block">
           <span className="text-sm font-medium text-[#405247]">Monto</span>
@@ -231,7 +246,7 @@ export function PersonalTransactionForm({
       <ActionMessage state={state} />
       <button
         className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-        disabled={isPending || accounts.length === 0}
+        disabled={isPending || accounts.length === 0 || directionCategories.length === 0}
         type="submit"
       >
         {isPending ? "Registrando..." : "Registrar movimiento"}
@@ -247,7 +262,7 @@ export function PersonalBudgetForm({
   expenseCategories: { id: string; label: string }[];
   month: string;
 }) {
-  const [state, formAction, isPending] = useActionState(savePersonalBudget, initialState);
+  const [state, formAction, isPending] = useToastActionState(savePersonalBudget, initialState);
 
   return (
     <form action={formAction} className="mt-5 space-y-4">

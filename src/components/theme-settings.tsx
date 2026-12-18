@@ -18,9 +18,11 @@ const DEFAULT_APPEARANCE: Appearance = { theme: "light", accent: "#1f6f54" };
 function applyAppearance(appearance: Appearance) {
   const root = document.documentElement;
   root.dataset.theme = appearance.theme;
+  const primaryText = appearance.theme === "dark" ? "#edf3ee" : "#10251b";
+  const primaryHoverText = appearance.theme === "dark" ? "#ffffff" : "#10251b";
   root.style.setProperty("--primary-accent", appearance.accent);
-  root.style.setProperty("--primary", `color-mix(in srgb, ${appearance.accent} 72%, #10251b)`);
-  root.style.setProperty("--primary-hover", `color-mix(in srgb, ${appearance.accent} 82%, #10251b)`);
+  root.style.setProperty("--primary", `color-mix(in srgb, ${appearance.accent} 72%, ${primaryText})`);
+  root.style.setProperty("--primary-hover", `color-mix(in srgb, ${appearance.accent} 82%, ${primaryHoverText})`);
   root.style.setProperty("--primary-soft", `color-mix(in srgb, ${appearance.accent} 11%, var(--surface))`);
 }
 
