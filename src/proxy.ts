@@ -1,5 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  isInvalidSessionError,
+  isSupabaseAuthCookie,
+} from "@/lib/supabase/session-errors";
+
+function clearAuthCookies(request: NextRequest, response: NextResponse) {
+  for (const { name } of request.cookies.getAll()) {
+    if (isSupabaseAuthCookie(name)) {
+      response.cookies.delete(name);
+    }
+  }
+}
 
 function isPublicPath(pathname: string) {
   return pathname === "/login" || pathname.startsWith("/auth/");
@@ -44,14 +56,18 @@ export async function proxy(request: NextRequest) {
 
   const { data, error } = await supabase.auth.getClaims();
 
-  if (error && error.name !== "AuthSessionMissingError") {
+  if (error && !isInvalidSessionError(error)) {
     throw error;
   }
 
-  const hasSession = Boolean(data?.claims);
+  const hasSession = !error && Boolean(data?.claims);
 
-  if (!hasSession && !isPublicPath(pathname)) {
-    return redirectToLogin(request);
+  if (!hasSession) {
+    const result = isPublicPath(pathname) ? response : redirectToLogin(request);
+    if (error) {
+      clearAuthCookies(request, result);
+    }
+    return result;
   }
 
   if (hasSession && pathname === "/login") {
