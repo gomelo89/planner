@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isInvalidSessionError } from "@/lib/supabase/session-errors";
 
 export async function requireUser() {
   const supabase = await createClient();
@@ -8,11 +9,11 @@ export async function requireUser() {
     error,
   } = await supabase.auth.getUser();
 
-  if (error && error.name !== "AuthSessionMissingError") {
+  if (error && !isInvalidSessionError(error)) {
     throw error;
   }
 
-  if (!user) {
+  if (error || !user) {
     redirect("/login");
   }
 
