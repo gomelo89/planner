@@ -1,0 +1,152 @@
+"use client";
+
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { IconClose } from "@/components/icons";
+
+type ModalProps = {
+  buttonLabel: string;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  buttonClassName?: string;
+  icon?: ReactNode;
+};
+
+let supportsDisplayTransition: boolean | undefined;
+
+function canTransitionDisplay() {
+  if (typeof window === "undefined") return false;
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  void getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(window.CSS?.supports?.("overlay", "auto")) &&
+    canTransitionDisplay()
+  );
+}
+
+async function closeTopLayer(dialog: HTMLDialogElement) {
+  if (!dialog.open) return;
+
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute("data-closing", "");
+    const animations = dialog.getAnimations({ subtree: true });
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((animation) => animation.finished)),
+        new Promise((resolve) => setTimeout(resolve, 400)),
+      ]);
+    }
+    if (!dialog.hasAttribute("data-closing")) return;
+    dialog.removeAttribute("data-closing");
+  }
+
+  dialog.close();
+}
+
+export function Modal({
+  buttonLabel,
+  title,
+  subtitle,
+  children,
+  buttonClassName = "basic-button",
+  icon,
+}: ModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    function handleCancel(event: Event) {
+      if (!dialog) return;
+      if (event.cancelable) {
+        event.preventDefault();
+        void closeTopLayer(dialog);
+      }
+    }
+
+    // Fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
+    function handleBackdropClick(event: MouseEvent) {
+      if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) {
+        void closeTopLayer(dialog);
+      }
+    }
+
+    dialog.addEventListener("cancel", handleCancel);
+    dialog.addEventListener("click", handleBackdropClick);
+    return () => {
+      dialog.removeEventListener("cancel", handleCancel);
+      dialog.removeEventListener("click", handleBackdropClick);
+    };
+  }, []);
+
+  function openModal() {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.removeAttribute("data-closing");
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+  }
+
+  function closeModal() {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    void closeTopLayer(dialog);
+  }
+
+  return (
+    <>
+      <button type="button" className={buttonClassName} onClick={openModal}>
+        {icon}
+        <span>{buttonLabel}</span>
+      </button>
+      <dialog
+        ref={dialogRef}
+        className="basic-modal"
+        aria-labelledby={titleId}
+        {...({ closedby: "any" } as Record<string, string>)}
+      >
+        <div className="basic-modal-grabber" aria-hidden="true" />
+        <div className="basic-modal-header">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p className="basic-modal-subtitle">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            className="basic-modal-close"
+            onClick={closeModal}
+            aria-label="Cerrar ventana"
+          >
+            <IconClose size={18} />
+          </button>
+        </div>
+        <div className="basic-modal-body">{children}</div>
+      </dialog>
+    </>
+  );
+}
