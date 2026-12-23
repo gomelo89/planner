@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getMealDbRecipe, type MealType } from "@/lib/themealdb";
+import { getMealDbRecipe, type MealDbRecipe, type MealType } from "@/lib/themealdb";
 
 export type FoodActionState = {
   status: "idle" | "success" | "error";
@@ -116,6 +116,20 @@ const mealTypes: MealType[] = ["breakfast", "lunch", "dinner"];
 
 function isMealType(value: string): value is MealType {
   return mealTypes.some((mealType) => mealType === value);
+}
+
+function isGeneratedIngredient(
+  value: unknown,
+): value is { name: string; measure: string } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const ingredient = value as Record<string, unknown>;
+  return (
+    typeof ingredient.name === "string" &&
+    ingredient.name.length > 0 &&
+    ingredient.name.length <= 100 &&
+    typeof ingredient.measure === "string" &&
+    ingredient.measure.length <= 100
+  );
 }
 
 export async function addShoppingListItem(
@@ -419,12 +433,64 @@ export async function saveMealPlanEntry(
     return { status: "error", message: "Las porciones deben estar entre 1 y 20." };
   }
 
-  const mealResult = await getMealDbRecipe(recipeId);
-  if (mealResult.status === "error") {
-    return { status: "error", message: mealResult.message };
+  let recipe: MealDbRecipe;
+  if (recipeId.startsWith("gemini-")) {
+    const rawRecipe = formData.get("generatedRecipe");
+    if (typeof rawRecipe !== "string" || rawRecipe.length > 12_000) {
+      return { status: "error", message: "La receta generada no es válida." };
+    }
+    let parsedRecipe: unknown;
+    try {
+      parsedRecipe = JSON.parse(rawRecipe);
+    } catch {
+      return { status: "error", message: "La receta generada no se pudo leer." };
+    }
+    if (
+      typeof parsedRecipe !== "object" ||
+      parsedRecipe === null ||
+      Array.isArray(parsedRecipe)
+    ) {
+      return { status: "error", message: "La receta generada no es válida." };
+    }
+    const candidate = parsedRecipe as Record<string, unknown>;
+    const ingredients = candidate.ingredients;
+    if (
+      candidate.provider !== "gemini" ||
+      candidate.id !== recipeId ||
+      typeof candidate.name !== "string" ||
+      candidate.name.length < 1 ||
+      candidate.name.length > 200 ||
+      typeof candidate.instructions !== "string" ||
+      candidate.instructions.length < 1 ||
+      candidate.instructions.length > 5000 ||
+      !Array.isArray(ingredients) ||
+      ingredients.length < 1 ||
+      ingredients.length > 20 ||
+      !ingredients.every(isGeneratedIngredient)
+    ) {
+      return { status: "error", message: "La receta generada no es válida." };
+    }
+    recipe = {
+      provider: "gemini",
+      id: recipeId,
+      name: candidate.name,
+      nameEs: candidate.name,
+      area: null,
+      areaEs: null,
+      imageUrl: null,
+      sourceUrl: "https://ai.google.dev/gemini-api/docs",
+      instructions: candidate.instructions,
+      instructionsEs: candidate.instructions,
+      ingredients,
+    };
+  } else {
+    const mealResult = await getMealDbRecipe(recipeId);
+    if (mealResult.status === "error") {
+      return { status: "error", message: mealResult.message };
+    }
+    recipe = mealResult.recipe;
   }
 
-  const { recipe } = mealResult;
   const spanishIngredients = recipe.ingredients.map((ingredient) => ({
     name: ingredient.name,
     measure: ingredient.measure,
@@ -435,6 +501,7 @@ export async function saveMealPlanEntry(
     planned_on: plannedOn,
     meal_type: mealType,
     servings,
+    recipe_provider: recipe.provider,
     external_recipe_id: recipe.id,
     recipe_name: recipe.nameEs || recipe.name,
     recipe_url: recipe.sourceUrl,

@@ -6,6 +6,7 @@ export type MealIngredient = {
 };
 
 export type MealDbRecipe = {
+  provider: "themealdb" | "gemini";
   id: string;
   name: string;
   nameEs: string;
@@ -397,6 +398,7 @@ function getRecipe(record: Record<string, unknown>): MealDbRecipe | null {
   }
 
   return {
+    provider: "themealdb",
     ...summary,
     nameEs: summary.name,
     area: getString(record, "strArea") || null,

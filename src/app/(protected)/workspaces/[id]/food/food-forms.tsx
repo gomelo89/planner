@@ -10,7 +10,7 @@ import {
   setShoppingItemPurchased,
   type FoodActionState,
 } from "./actions";
-import type { MealIngredient, MealType } from "@/lib/themealdb";
+import type { MealDbRecipe, MealIngredient, MealType } from "@/lib/themealdb";
 
 const initialState: FoodActionState = {
   status: "idle",
@@ -178,6 +178,7 @@ const mealLabels: Record<MealType, string> = {
 export function MealPlanForm({
   workspaceId,
   recipeId,
+  recipe,
   month,
   defaultDate,
   defaultMealType,
@@ -185,6 +186,7 @@ export function MealPlanForm({
 }: {
   workspaceId: string;
   recipeId: string;
+  recipe?: MealDbRecipe;
   month: string;
   defaultDate: string;
   defaultMealType: MealType;
@@ -197,6 +199,9 @@ export function MealPlanForm({
 
   return (
     <form action={formAction} className="mt-4 border-t border-[#edf0ec] pt-4">
+      {recipe?.provider === "gemini" && (
+        <input name="generatedRecipe" type="hidden" value={JSON.stringify(recipe)} />
+      )}
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_110px_auto] sm:items-end">
         <label className="block">
           <span className="text-xs font-medium text-[#68776d]">Fecha</span>
@@ -343,6 +348,7 @@ export function MealPlanEntryCard({
     planned_on: string;
     meal_type: MealType;
     servings: number;
+    recipe_provider: "themealdb" | "gemini";
     recipe_name: string;
     recipe_url: string;
     instructions: string | null;
@@ -370,7 +376,7 @@ export function MealPlanEntryCard({
             rel="noopener noreferrer"
             target="_blank"
           >
-            Ver receta original ↗
+            {entry.recipe_provider === "gemini" ? "Acerca de Gemini ↗" : "Ver receta original ↗"}
           </a>
         </div>
         <form action={formAction}>

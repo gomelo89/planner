@@ -37,7 +37,7 @@ npx.cmd --yes supabase@latest migration list --remote
 
 Al aplicar futuras migraciones, verifica siempre el destino del proyecto; la CLI puede apuntar a la base local por defecto. El superadministrador puede crear un hogar e invitar a su administrador en un solo paso desde `/admin/households`, y revisar los espacios desde `/workspaces`. El administrador del hogar puede crear/activar cuentas de miembros y asignarles el rol de miembro; la asignación del rol de administrador queda reservada al superadministrador.
 
-Desde `/personal/tasks`, cada usuario puede crear y actualizar tareas privadas. Desde `/personal/finance`, puede crear billeteras COP/USD, categorías personales, ingresos, gastos y presupuestos mensuales; los movimientos se protegen con la cuenta personal y no se comparten con hogares. Desde cada hogar, `/workspaces/[id]/tasks` permite crear tareas, asignarlas a miembros activos, definir fecha límite y actualizar su estado. `/workspaces/[id]/food` permite mantener listas de mercado mensuales, buscar recetas de TheMealDB dentro de Planner y agregarlas a un plan mensual de comidas. La API gratuita filtra por un ingrediente principal; la búsqueda se apoya en equivalencias para productos frecuentes y las recetas pueden mostrarse en inglés. Los enlaces a sus fuentes originales se conservan. `/workspaces/[id]/budgets` permite crear categorías de gasto, definir presupuestos por mes y registrar gastos con responsable y pagador diferenciados. El progreso se calcula con la vista protegida `budget_progress`; la asociación privada entre un gasto compartido y la billetera del pagador aún no se captura desde la interfaz.
+Desde `/personal/tasks`, cada usuario puede crear y actualizar tareas privadas. Desde `/personal/finance`, puede crear billeteras COP/USD, categorías personales, ingresos, gastos y presupuestos mensuales; los movimientos se protegen con la cuenta personal y no se comparten con hogares. Desde cada hogar, `/workspaces/[id]/tasks` permite crear tareas, asignarlas a miembros activos, definir fecha límite y actualizar su estado. `/workspaces/[id]/food` permite mantener listas de mercado mensuales y buscar recetas de TheMealDB o ideas de recetas generadas con Gemini a partir de los ingredientes del hogar. Las ideas de Gemini se pueden agregar al plan mensual. `/workspaces/[id]/budgets` permite crear categorías de gasto, definir presupuestos por mes y registrar gastos con responsable y pagador diferenciados. El progreso se calcula con la vista protegida `budget_progress`; la asociación privada entre un gasto compartido y la billetera del pagador aún no se captura desde la interfaz.
 
 Los emprendimientos están disponibles desde `/businesses`. La migración de administración de negocios está aplicada en el proyecto Supabase vinculado. El superadministrador crea el negocio y asigna su administrador inicial. El administrador puede agregar miembros sin cambiar cuentas confirmadas y, cuando se requiera contraseña inicial, puede compartirla por un canal seguro. Cada negocio tiene tareas compartidas y finanzas separadas por moneda, categorías, movimientos y presupuestos.
 
@@ -48,6 +48,8 @@ Desde `/personal/investments`, un miembro activo puede registrar aportes de capi
 El esquema y sus cambios versionados están en `supabase/migrations`. El login, las invitaciones, los hogares, las tareas del hogar, la lista de mercado, el plan de comidas y los presupuestos/gastos compartidos usan Supabase. Las tareas personales y las finanzas personales aún no están conectadas.
 
 TheMealDB usa la clave de prueba `1` por defecto para desarrollo. Si configuras una clave distinta, guárdala en `THEMEALDB_API_KEY` (solo servidor). Revisa los [términos y niveles de API de TheMealDB](https://www.themealdb.com/api.php) antes de publicar o ampliar el uso; el filtro por varios ingredientes requiere el nivel supporter.
+
+Para habilitar la búsqueda de ideas con Gemini, agrega la clave de Google AI Studio a `GEMINI_API_KEY` en `.env.local` (solo servidor). `GEMINI_MODEL` es opcional y por defecto usa `gemini-3.8-flash`. Aplica también `supabase/migrations/20261222130000_add_gemini_recipes.sql` en la base de datos que usa la aplicación para permitir guardar recetas generadas en el plan.
 
 En Windows PowerShell, si la política de ejecución bloquea `npx.ps1`, ejecuta la CLI con `npx.cmd`, por ejemplo:
 
@@ -80,6 +82,8 @@ El proyecto usa Next.js 16 y puede desplegarse en Vercel sin configuración espe
    - `NEXT_PUBLIC_SITE_URL=https://tu-dominio.vercel.app`
    - `THEMEALDB_API_KEY=1`
    - `MYMEMORY_EMAIL` (opcional)
+   - `GEMINI_API_KEY` (opcional; para ideas de recetas con Gemini)
+   - `GEMINI_MODEL=gemini-3.8-flash` (opcional)
 4. En Supabase, agrega la URL de producción como Site URL y como redirect URL permitida:
    - `https://tu-dominio.vercel.app`
    - `https://tu-dominio.vercel.app/auth/callback`

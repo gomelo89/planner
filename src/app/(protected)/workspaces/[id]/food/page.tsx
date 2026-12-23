@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { searchGeminiRecipes } from "@/lib/gemini";
 import {
   resolveMealDbIngredient,
   searchMealDbRecipes,
@@ -28,6 +29,7 @@ type FoodPageProps = {
     meal?: string | string[];
     ingredientId?: string | string[];
     servings?: string | string[];
+    source?: string | string[];
   }>;
 };
 
@@ -116,7 +118,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     supabase
       .from("meal_plan_entries")
       .select(
-        "id, planned_on, meal_type, servings, recipe_name, recipe_url, instructions, ingredients",
+        "id, planned_on, meal_type, servings, recipe_provider, recipe_name, recipe_url, instructions, ingredients",
       )
       .eq("workspace_id", id)
       .gte("planned_on", safePeriodStart)
@@ -205,9 +207,12 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
   const selectedItem =
     items.find((item) => item.id === selectedIngredientId) ??
     searchableItems.find((item) => item.is_purchased) ??
-    searchableItems[0];
+    searchableItems[0] ??
+    items[0];
   const requestedMeal = firstValue(query.meal);
   const meal = requestedMeal && isMealType(requestedMeal) ? requestedMeal : null;
+  const requestedSource = firstValue(query.source);
+  const source = requestedSource === "gemini" ? "gemini" : "themealdb";
   const servingsValue = firstValue(query.servings) ?? "4";
   const servings = /^\d{1,2}$/.test(servingsValue) ? Number(servingsValue) : 0;
   const resolvedIngredient = selectedItem
@@ -226,14 +231,22 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
       searchError = "Las porciones deben estar entre 1 y 20.";
     } else if (!selectedItem || selectedItem.id !== selectedIngredientId) {
       searchError = "Selecciona un producto válido de la lista del mes.";
-    } else if (!resolvedIngredient) {
+    } else if (source === "themealdb" && !resolvedIngredient) {
       searchError =
         "TheMealDB busca ingredientes en inglés; este producto aún no tiene una equivalencia disponible.";
     }
   }
 
-  if (searchRequested && !searchError && meal && resolvedIngredient) {
-    const result = await searchMealDbRecipes(resolvedIngredient, meal);
+  if (searchRequested && !searchError && meal && selectedItem) {
+    const result =
+      source === "gemini"
+        ? await searchGeminiRecipes({
+            ingredient: selectedItem.name,
+            availableIngredients: items.map((item) => item.name),
+            mealType: meal,
+            servings,
+          })
+        : await searchMealDbRecipes(resolvedIngredient!, meal);
     if (result.status === "error") {
       apiError = result.message;
     } else {
@@ -312,7 +325,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
               />
             </Modal>
           )}
-          {searchableItems.length > 0 && (
+          {items.length > 0 && (
             <Modal
               buttonLabel="Buscar recetas"
               title="Explorar recetas"
@@ -331,13 +344,20 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                   </select>
                 </label>
                 <label>
+                  <span>Motor de recetas</span>
+                  <select defaultValue={source} name="source">
+                    <option value="themealdb">TheMealDB</option>
+                    <option value="gemini">Gemini (IA)</option>
+                  </select>
+                </label>
+                <label>
                   <span>Ingrediente principal</span>
                   <select
                     defaultValue={selectedItem?.id ?? ""}
                     name="ingredientId"
                     required
                   >
-                    {searchableItems.map((item) => (
+                    {items.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name}
                       </option>
@@ -410,8 +430,8 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
           )}
           {unsupportedItemCount > 0 && (
             <p className="mt-3 text-xs text-[#66756b]">
-              {unsupportedItemCount} producto(s) aún no tienen equivalencia para búsqueda de
-              recetas.
+              {unsupportedItemCount} producto(s) aún no tienen equivalencia para buscarlos con
+              TheMealDB. Gemini puede sugerir recetas con todos los productos.
             </p>
           )}
         </article>
@@ -494,7 +514,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                       rel="noopener noreferrer"
                       target="_blank"
                     >
-                      Ver fuente ↗
+                      {recipe.provider === "gemini" ? "Acerca de Gemini ↗" : "Ver fuente ↗"}
                     </a>
                   </div>
                   <details className="mt-3">
@@ -518,6 +538,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                     <MealPlanForm
                       workspaceId={id}
                       recipeId={recipe.id}
+                      recipe={recipe}
                       month={safeMonth}
                       defaultDate={defaultPlanDate}
                       defaultMealType={meal}
@@ -530,14 +551,14 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
           )}
 
           <p className="mt-4 text-xs text-[#66756b]">
-            Datos de{" "}
+            {source === "gemini" ? "Ideas generadas con " : "Datos de "}
             <a
               className="font-semibold text-[#1f6f54] hover:underline"
-              href="https://www.themealdb.com/"
+              href={source === "gemini" ? "https://ai.google.dev/gemini-api" : "https://www.themealdb.com/"}
               rel="noopener noreferrer"
               target="_blank"
             >
-              TheMealDB
+              {source === "gemini" ? "Gemini" : "TheMealDB"}
             </a>
             .
           </p>
