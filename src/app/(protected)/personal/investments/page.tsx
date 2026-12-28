@@ -4,11 +4,12 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { InvestmentForm } from "./investment-form";
 import { Modal } from "@/components/modal";
+import { EmptyState } from "@/components/form-controls";
 import { IconArrowLeft, IconSwap } from "@/components/icons";
 
 export default function PersonalInvestmentsPage() {
   return (
-    <Suspense fallback={<div className="planner-loading">Cargando inversiones...</div>}>
+    <Suspense fallback={<div className="planner-loading">Cargando capital...</div>}>
       <PersonalInvestments />
     </Suspense>
   );
@@ -79,76 +80,68 @@ async function PersonalInvestments() {
   return (
     <div>
       <Link href="/personal/finance" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver a mis finanzas</span>
+        <IconArrowLeft size={14} />
+        <span>Volver a finanzas</span>
       </Link>
 
       <header className="planner-page-header">
         <div>
-          <p className="planner-eyebrow">Espacio personal</p>
+          <p className="planner-eyebrow">Capital</p>
           <h1>Aportes y retiros</h1>
-          <p>
-            Invierte capital desde una billetera personal y consulta los movimientos vinculados
-            con tus emprendimientos.
-          </p>
+          <p>Movimientos vinculados entre tus billeteras y tus negocios.</p>
         </div>
         <Modal
           buttonLabel="Invertir capital"
-          title="Aportar capital a un emprendimiento"
+          title="Aportar capital"
+          subtitle="Transfiere desde una billetera personal a un emprendimiento."
           buttonClassName="basic-button basic-button-primary"
-          icon={<IconSwap size={17} />}
+          icon={<IconSwap size={16} />}
+          size="sm"
         >
           <InvestmentForm wallets={wallets} businesses={businessOptions} today={today} />
         </Modal>
       </header>
 
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Historial</p>
-            <h2>Movimientos de capital</h2>
+      {movementItems.length > 0 ? (
+        <section className="planner-card planner-card-flush">
+          <div className="p-list">
+            {movementItems.map((movement) => (
+              <article key={movement.id} className="p-list-row">
+                <div className="p-list-main">
+                  <p className="p-list-title">
+                    {movement.kind === "capital_investment"
+                      ? "Aporte de capital"
+                      : "Retiro de utilidades"}{" "}
+                    · {businessNames.get(movement.workspace_id) ?? "Emprendimiento"}
+                  </p>
+                  <p className="p-list-meta">
+                    {movement.occurred_on}
+                    {movement.note ? ` · ${movement.note}` : ""}
+                  </p>
+                </div>
+                <p
+                  className={
+                    movement.kind === "capital_investment" ? "p-amount-out" : "p-amount-in"
+                  }
+                >
+                  {movement.kind === "capital_investment" ? "-" : "+"}
+                  {new Intl.NumberFormat("es-CO", {
+                    style: "currency",
+                    currency: movement.currency_code,
+                    maximumFractionDigits: 2,
+                  }).format(Number(movement.amount))}
+                </p>
+              </article>
+            ))}
           </div>
-          <span className="planner-pill neutral">{movementItems.length}</span>
-        </div>
-        <div className="divide-y divide-[#ecf0ea]">
-          {movementItems.map((movement) => (
-            <article
-              key={movement.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#1b2b21]">
-                  {movement.kind === "capital_investment"
-                    ? "Aporte de capital"
-                    : "Retiro de utilidades"}{" "}
-                  · {businessNames.get(movement.workspace_id) ?? "Emprendimiento"}
-                </p>
-                <p className="mt-0.5 text-xs text-[#66756b]">
-                  {movement.occurred_on}
-                  {movement.note ? ` · ${movement.note}` : ""}
-                </p>
-              </div>
-              <p
-                className={`shrink-0 text-sm font-bold tabular-nums ${
-                  movement.kind === "capital_investment" ? "text-[#b42318]" : "text-[#1f6f54]"
-                }`}
-              >
-                {movement.kind === "capital_investment" ? "-" : "+"}
-                {new Intl.NumberFormat("es-CO", {
-                  style: "currency",
-                  currency: movement.currency_code,
-                  maximumFractionDigits: 2,
-                }).format(Number(movement.amount))}
-              </p>
-            </article>
-          ))}
-          {movementItems.length === 0 && (
-            <p className="planner-empty py-4">
-              Todavía no hay aportes ni retiros registrados.
-            </p>
-          )}
-        </div>
-      </section>
+        </section>
+      ) : (
+        <EmptyState
+          icon={<IconSwap size={18} />}
+          title="Sin movimientos de capital"
+          description="Usa «Invertir capital» para registrar aportes hacia tus emprendimientos."
+        />
+      )}
     </div>
   );
 }

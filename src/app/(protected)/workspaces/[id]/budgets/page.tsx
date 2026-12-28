@@ -8,6 +8,8 @@ import {
   MonthlyBudgetForm,
 } from "./budget-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { DonutChart, ProgressMeter } from "@/components/charts";
 import {
   IconArrowLeft,
@@ -132,7 +134,7 @@ async function HouseholdBudgetContent({ params, searchParams }: BudgetPageProps)
       .gte("occurred_on", period.start)
       .lte("occurred_on", period.end)
       .order("occurred_on", { ascending: false })
-      .limit(20),
+      .limit(50),
     supabase.rpc("has_workspace_permission", {
       p_workspace_id: id,
       p_permission_code: "budgets:manage",
@@ -205,90 +207,97 @@ async function HouseholdBudgetContent({ params, searchParams }: BudgetPageProps)
   return (
     <div>
       <Link href={`/workspaces/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {workspace.name}</span>
       </Link>
 
       <header className="planner-page-header">
         <div>
-          <p className="planner-eyebrow">Hogar · {workspace.default_currency}</p>
-          <h1>Presupuestos y gastos</h1>
-          <p>{workspace.name}</p>
+          <p className="planner-eyebrow">
+            {workspace.name} · {workspace.default_currency}
+          </p>
+          <h1>Presupuestos</h1>
         </div>
-        <form method="get" className="planner-month-form">
-          <input
-            aria-label="Seleccionar mes"
-            defaultValue={month}
-            max="2100-12"
-            min="2000-01"
-            name="month"
-            type="month"
-          />
-          <button type="submit">Ver mes</button>
-        </form>
-      </header>
-
-      <nav className="basic-subnav" aria-label="Acciones de presupuestos y gastos">
-        <Modal
-          buttonLabel="Registrar gasto"
-          title="Nuevo gasto del hogar"
-          subtitle="Asigna responsable y pagador del gasto."
-          buttonClassName="basic-button basic-button-primary"
-          icon={<IconPlus size={17} />}
-        >
-          {categoryOptions.length === 0 || members.length === 0 ? (
-            <p className="text-sm">
-              Se necesitan categorías y miembros activos para registrar un gasto.
-            </p>
-          ) : (
-            <HouseholdExpenseForm
-              workspaceId={id}
-              categories={categoryOptions}
-              members={members}
-              today={today}
-              currencyCode={workspace.default_currency}
+        <div className="planner-action-row">
+          <form method="get" className="planner-month-form">
+            <input
+              aria-label="Seleccionar mes"
+              defaultValue={month}
+              max="2100-12"
+              min="2000-01"
+              name="month"
+              type="month"
             />
-          )}
-        </Modal>
-        {categoryPermissionResult.data && (
+            <button type="submit">Ir</button>
+          </form>
           <Modal
-            buttonLabel="Crear categoría"
-            title="Nueva categoría de gasto"
-            icon={<IconTag size={17} />}
+            buttonLabel="Gasto"
+            title="Nuevo gasto del hogar"
+            subtitle="Asigna responsable y quién realizó el pago."
+            buttonClassName="basic-button basic-button-primary"
+            icon={<IconPlus size={16} />}
+            size="sm"
           >
-            <ExpenseCategoryForm
-              workspaceId={id}
-              rootCategories={rootCategoryOptions}
-            />
-          </Modal>
-        )}
-        {budgetPermissionResult.data && (
-          <Modal
-            buttonLabel="Definir presupuesto"
-            title="Presupuesto mensual"
-            subtitle={`Límite para ${month}.`}
-            icon={<IconChart size={17} />}
-          >
-            {categoryOptions.length === 0 ? (
-              <p className="text-sm">Primero crea al menos una categoría de gasto.</p>
+            {categoryOptions.length === 0 || members.length === 0 ? (
+              <p className="p-note warn">
+                Se necesitan categorías y miembros activos para registrar un gasto.
+              </p>
             ) : (
-              <MonthlyBudgetForm
+              <HouseholdExpenseForm
                 workspaceId={id}
                 categories={categoryOptions}
-                month={month}
+                members={members}
+                today={today}
                 currencyCode={workspace.default_currency}
               />
             )}
           </Modal>
-        )}
-      </nav>
+        </div>
+      </header>
+
+      {(categoryPermissionResult.data || budgetPermissionResult.data) && (
+        <nav className="basic-subnav" aria-label="Configurar presupuestos">
+          {categoryPermissionResult.data && (
+            <Modal
+              buttonLabel="Categoría"
+              title="Nueva categoría de gasto"
+              buttonClassName="basic-button basic-button-sm"
+              icon={<IconTag size={14} />}
+              size="sm"
+            >
+              <ExpenseCategoryForm workspaceId={id} rootCategories={rootCategoryOptions} />
+            </Modal>
+          )}
+          {budgetPermissionResult.data && (
+            <Modal
+              buttonLabel="Definir presupuesto"
+              title="Presupuesto mensual"
+              subtitle={`Límite para ${month}.`}
+              buttonClassName="basic-button basic-button-sm"
+              icon={<IconChart size={14} />}
+              size="sm"
+            >
+              {categoryOptions.length === 0 ? (
+                <p className="p-note warn">Primero crea al menos una categoría de gasto.</p>
+              ) : (
+                <MonthlyBudgetForm
+                  workspaceId={id}
+                  categories={categoryOptions}
+                  month={month}
+                  currencyCode={workspace.default_currency}
+                />
+              )}
+            </Modal>
+          )}
+        </nav>
+      )}
 
       <section className="planner-kpi-grid" aria-label="Resumen de presupuestos">
         <article className="planner-kpi-card balance-kpi">
           <div className="planner-kpi-top">
             <span>Presupuestado</span>
             <span className="planner-kpi-icon">
-              <IconWallet size={16} />
+              <IconWallet size={14} />
             </span>
           </div>
           <strong>{formatCurrency(totalBudgeted, workspace.default_currency)}</strong>
@@ -298,182 +307,172 @@ async function HouseholdBudgetContent({ params, searchParams }: BudgetPageProps)
           <div className="planner-kpi-top">
             <span>Gastado</span>
             <span className="planner-kpi-icon">
-              <IconTrendingDown size={16} />
+              <IconTrendingDown size={14} />
             </span>
           </div>
           <strong>{formatCurrency(totalSpent, workspace.default_currency)}</strong>
-          <small>{globalPercent.toFixed(1)}% utilizado</small>
+          <small>{globalPercent.toFixed(0)}% usado</small>
         </article>
         <article className="planner-kpi-card income-kpi">
           <div className="planner-kpi-top">
             <span>{totalRemaining < 0 ? "Excedido" : "Disponible"}</span>
             <span className="planner-kpi-icon">
-              <IconChart size={16} />
+              <IconChart size={14} />
             </span>
           </div>
-          <strong>
-            {formatCurrency(Math.abs(totalRemaining), workspace.default_currency)}
-          </strong>
-          <small>{totalRemaining < 0 ? "Por encima del límite" : "Margen del mes"}</small>
+          <strong>{formatCurrency(Math.abs(totalRemaining), workspace.default_currency)}</strong>
+          <small>{totalRemaining < 0 ? "Sobre el límite" : "Margen libre"}</small>
         </article>
         <article className="planner-kpi-card alert-kpi">
           <div className="planner-kpi-top">
-            <span>Gastos registrados</span>
+            <span>Registros</span>
             <span className="planner-kpi-icon">
-              <IconTag size={16} />
+              <IconTag size={14} />
             </span>
           </div>
           <strong>{expenses.length}</strong>
-          <small>Mes {month}</small>
+          <small>{month}</small>
         </article>
       </section>
 
-      <section className="planner-dashboard-grid">
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Avance mensual</p>
-              <h2>Presupuestos por categoría</h2>
-            </div>
-          </div>
+      <ViewTabs
+        ariaLabel="Secciones de presupuestos"
+        tabs={[
+          {
+            id: "budgets",
+            label: "Presupuestos",
+            count: budgets.length,
+            content:
+              budgets.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {budgets.map((budget) => {
+                    const spent = toNumber(budget.spent);
+                    const limit = toNumber(budget.amount_limit);
+                    const percent = toNumber(budget.percent_used);
+                    const expected = toNumber(budget.expected_spend_to_date);
+                    const expectedPct = limit > 0 ? Math.min(100, (expected / limit) * 100) : 0;
+                    const exceeded = spent > limit;
+                    const abovePace = spent > expected;
 
-          {budgets.length === 0 ? (
-            <div className="planner-chart-empty compact">
-              <p>
-                No hay presupuestos para {month}. Crea categorías y define montos mensuales.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {budgets.map((budget) => {
-                const spent = toNumber(budget.spent);
-                const limit = toNumber(budget.amount_limit);
-                const percent = toNumber(budget.percent_used);
-                const expected = toNumber(budget.expected_spend_to_date);
-                const expectedPct = limit > 0 ? Math.min(100, (expected / limit) * 100) : 0;
-                const exceeded = spent > limit;
-                const abovePace = spent > expected;
-
-                return (
-                  <article
-                    key={budget.budget_id}
-                    className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-[#1b2b21]">
-                          {categoryLabel(budget.category_id)}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-[#66756b]">
-                          Límite {formatCurrency(limit, budget.currency_code)}
+                    return (
+                      <article key={budget.budget_id} className="planner-card">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-semibold">
+                              {categoryLabel(budget.category_id)}
+                            </h3>
+                            <p className="p-hint">
+                              Límite {formatCurrency(limit, budget.currency_code)}
+                            </p>
+                          </div>
+                          <span
+                            className={`planner-pill ${
+                              exceeded ? "danger" : abovePace ? "warn" : ""
+                            }`}
+                          >
+                            {percent.toFixed(0)}%
+                          </span>
+                        </div>
+                        <div className="mt-3">
+                          <ProgressMeter
+                            label={`Avance de ${categoryLabel(budget.category_id)}`}
+                            percent={percent}
+                            expectedPercent={expectedPct}
+                            exceeded={exceeded}
+                            abovePace={abovePace}
+                          />
+                        </div>
+                        <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <span style={{ color: "var(--muted)" }}>Gastado</span>
+                            <p className="mt-0.5 font-semibold tabular-nums">
+                              {formatCurrency(spent, budget.currency_code)}
+                            </p>
+                          </div>
+                          <div>
+                            <span style={{ color: "var(--muted)" }}>
+                              {exceeded ? "Excedido" : "Libre"}
+                            </span>
+                            <p
+                              className="mt-0.5 font-semibold tabular-nums"
+                              style={{ color: exceeded ? "var(--danger)" : "var(--success)" }}
+                            >
+                              {formatCurrency(
+                                exceeded ? budget.exceeded_by : budget.remaining,
+                                budget.currency_code,
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                        <p className="p-hint mt-2">
+                          Ritmo esperado: {formatCurrency(expected, budget.currency_code)}
                         </p>
-                      </div>
-                      <span
-                        className={`planner-pill ${
-                          exceeded ? "danger" : abovePace ? "warn" : ""
-                        }`}
-                      >
-                        {percent.toFixed(0)}%
-                      </span>
-                    </div>
-                    <div className="mt-3">
-                      <ProgressMeter
-                        label={`Avance de ${categoryLabel(budget.category_id)}`}
-                        percent={percent}
-                        expectedPercent={expectedPct}
-                        exceeded={exceeded}
-                        abovePace={abovePace}
-                      />
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-[#66756b]">Gastado</span>
-                        <p className="mt-0.5 font-bold">
-                          {formatCurrency(spent, budget.currency_code)}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-[#66756b]">
-                          {exceeded ? "Excedido" : "Disponible"}
-                        </span>
-                        <p
-                          className={`mt-0.5 font-bold ${
-                            exceeded ? "text-[#b42318]" : "text-[#1f6f54]"
-                          }`}
-                        >
-                          {formatCurrency(
-                            exceeded ? budget.exceeded_by : budget.remaining,
-                            budget.currency_code,
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="mt-2.5 border-t border-[#e5ebe3] pt-2 text-[11px] text-[#66756b]">
-                      Ritmo esperado: {formatCurrency(expected, budget.currency_code)} ·{" "}
-                      {abovePace ? "Por encima del ritmo" : "Dentro del ritmo"}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </article>
-
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Distribución</p>
-              <h2>Gastos del mes</h2>
-            </div>
-          </div>
-          <DonutChart
-            title="Gastos del hogar por categoría"
-            centerLabel="Gastado"
-            currency={workspace.default_currency}
-            segments={donutSegments}
-            emptyText="Sin gastos registrados este mes."
-          />
-        </article>
-      </section>
-
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Historial</p>
-            <h2>Gastos de {month}</h2>
-          </div>
-          <span className="planner-pill neutral">{expenses.length}</span>
-        </div>
-        {expenses.length === 0 ? (
-          <p className="planner-empty">Todavía no hay gastos registrados.</p>
-        ) : (
-          <div className="divide-y divide-[#ecf0ea]">
-            {expenses.map((expense) => (
-              <article
-                key={expense.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#1b2b21]">
-                    {categoryLabel(expense.category_id)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-[#66756b]">
-                    {expense.occurred_on}
-                    {expense.note ? ` · ${expense.note}` : ""}
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[#66756b]">
-                    Resp: {memberById.get(expense.responsible_membership_id) || "Sin asignar"}
-                    {" · "}Pagó: {memberById.get(expense.paid_by_membership_id) || "Sin asignar"}
-                  </p>
+                      </article>
+                    );
+                  })}
                 </div>
-                <p className="text-sm font-bold tabular-nums text-[#b42318]">
-                  -{formatCurrency(expense.amount, expense.currency_code)}
-                </p>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+              ) : (
+                <EmptyState
+                  icon={<IconChart size={18} />}
+                  title="Sin presupuestos"
+                  description={`Define montos mensuales para ${month} desde el botón superior.`}
+                />
+              ),
+          },
+          {
+            id: "expenses",
+            label: "Gastos",
+            count: expenses.length,
+            content:
+              expenses.length > 0 ? (
+                <section className="planner-card planner-card-flush">
+                  <div className="p-list">
+                    {expenses.map((expense) => (
+                      <article key={expense.id} className="p-list-row">
+                        <div className="p-list-main">
+                          <p className="p-list-title">{categoryLabel(expense.category_id)}</p>
+                          <p className="p-list-meta">
+                            {expense.occurred_on}
+                            {expense.note ? ` · ${expense.note}` : ""} · Resp:{" "}
+                            {memberById.get(expense.responsible_membership_id) || "—"} · Pagó:{" "}
+                            {memberById.get(expense.paid_by_membership_id) || "—"}
+                          </p>
+                        </div>
+                        <p className="p-amount-out">
+                          -{formatCurrency(expense.amount, expense.currency_code)}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <EmptyState
+                  icon={<IconTrendingDown size={18} />}
+                  title="Sin gastos"
+                  description="Todavía no hay gastos registrados en este mes."
+                />
+              ),
+          },
+          {
+            id: "chart",
+            label: "Gráfico",
+            content: (
+              <section className="planner-card">
+                <div className="planner-card-header">
+                  <h2>Distribución de gastos</h2>
+                </div>
+                <DonutChart
+                  title="Gastos del hogar por categoría"
+                  centerLabel="Gastado"
+                  currency={workspace.default_currency}
+                  segments={donutSegments}
+                  emptyText="Sin gastos registrados este mes."
+                />
+              </section>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

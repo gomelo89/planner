@@ -1,6 +1,7 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
 
+import { useToastActionState } from "@/components/toast-provider";
+import { FormActions, FormError } from "@/components/form-controls";
 import {
   createExpenseCategory,
   createHouseholdExpense,
@@ -13,48 +14,31 @@ const initialState: BudgetActionState = {
   message: "",
 };
 
-type CategoryOption = {
-  id: string;
-  label: string;
-};
-
-type MemberOption = {
-  id: string;
-  label: string;
-};
-
-type CategoryFormProps = {
-  workspaceId: string;
-  rootCategories: CategoryOption[];
-};
+type CategoryOption = { id: string; label: string };
+type MemberOption = { id: string; label: string };
 
 export function ExpenseCategoryForm({
   workspaceId,
   rootCategories,
-}: CategoryFormProps) {
+}: {
+  workspaceId: string;
+  rootCategories: CategoryOption[];
+}) {
   const action = createExpenseCategory.bind(null, workspaceId);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Categoría creada",
+  });
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Nombre</span>
-        <input
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          maxLength={80}
-          name="name"
-          placeholder="Carne"
-          required
-        />
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Nombre</span>
+        <input maxLength={80} name="name" placeholder="Ej. Mercado, Servicios..." required autoFocus />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Categoría principal</span>
-        <select
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          name="parentCategoryId"
-          defaultValue=""
-        >
-          <option value="">Crear como categoría principal</option>
+      <label className="p-field">
+        <span>Categoría principal (opcional)</span>
+        <select name="parentCategoryId" defaultValue="">
+          <option value="">Crear como principal</option>
           {rootCategories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.label}
@@ -62,53 +46,34 @@ export function ExpenseCategoryForm({
           ))}
         </select>
       </label>
-      {state.message && (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`text-sm ${
-            state.status === "error" ? "text-red-700" : "text-[#214b37]"
-          }`}
-        >
-          {state.message}
-        </p>
-      )}
-      <button
-        className="rounded-xl border border-[#cbd9cb] px-4 py-2.5 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef] disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Guardando..." : "Agregar categoría"}
-      </button>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Crear categoría" pendingLabel="Guardando..." />
     </form>
   );
 }
-
-type BudgetFormProps = {
-  workspaceId: string;
-  categories: CategoryOption[];
-  month: string;
-  currencyCode: string;
-};
 
 export function MonthlyBudgetForm({
   workspaceId,
   categories,
   month,
   currencyCode,
-}: BudgetFormProps) {
+}: {
+  workspaceId: string;
+  categories: CategoryOption[];
+  month: string;
+  currencyCode: string;
+}) {
   const action = saveMonthlyBudget.bind(null, workspaceId);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Presupuesto guardado",
+  });
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Categoría</span>
-        <select
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          name="categoryId"
-          required
-        >
-          <option value="">Selecciona una categoría</option>
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Categoría</span>
+        <select name="categoryId" required>
+          <option value="">Selecciona categoría</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.label}
@@ -116,57 +81,25 @@ export function MonthlyBudgetForm({
           ))}
         </select>
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Monto máximo ({currencyCode})</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            min="0.01"
-            name="amountLimit"
-            required
-            step="0.01"
-            type="number"
-          />
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Límite ({currencyCode})</span>
+          <input min="0.01" name="amountLimit" placeholder="0.00" required step="0.01" type="number" />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Mes</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            defaultValue={month}
-            name="month"
-            required
-            type="month"
-          />
+        <label className="p-field">
+          <span>Mes</span>
+          <input defaultValue={month} name="month" required type="month" />
         </label>
       </div>
-      {state.message && (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`text-sm ${
-            state.status === "error" ? "text-red-700" : "text-[#214b37]"
-          }`}
-        >
-          {state.message}
-        </p>
-      )}
-      <button
-        className="rounded-xl border border-[#cbd9cb] px-4 py-2.5 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef] disabled:opacity-60"
-        disabled={isPending || categories.length === 0}
-        type="submit"
-      >
-        {isPending ? "Guardando..." : "Guardar presupuesto"}
-      </button>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Guardar presupuesto"
+        disabled={categories.length === 0}
+      />
     </form>
   );
 }
-
-type ExpenseFormProps = {
-  workspaceId: string;
-  categories: CategoryOption[];
-  members: MemberOption[];
-  today: string;
-  currencyCode: string;
-};
 
 export function HouseholdExpenseForm({
   workspaceId,
@@ -174,43 +107,34 @@ export function HouseholdExpenseForm({
   members,
   today,
   currencyCode,
-}: ExpenseFormProps) {
+}: {
+  workspaceId: string;
+  categories: CategoryOption[];
+  members: MemberOption[];
+  today: string;
+  currencyCode: string;
+}) {
   const action = createHouseholdExpense.bind(null, workspaceId);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Gasto registrado",
+  });
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Monto ({currencyCode})</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            min="0.01"
-            name="amount"
-            required
-            step="0.01"
-            type="number"
-          />
+    <form action={formAction} className="p-form">
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Monto ({currencyCode})</span>
+          <input min="0.01" name="amount" placeholder="0.00" required step="0.01" type="number" autoFocus />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Fecha del gasto</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            defaultValue={today}
-            name="occurredOn"
-            required
-            type="date"
-          />
+        <label className="p-field">
+          <span>Fecha</span>
+          <input defaultValue={today} name="occurredOn" required type="date" />
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Categoría</span>
-        <select
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          name="categoryId"
-          required
-        >
-          <option value="">Selecciona una categoría</option>
+      <label className="p-field">
+        <span>Categoría</span>
+        <select name="categoryId" required>
+          <option value="">Selecciona categoría</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
               {category.label}
@@ -218,15 +142,11 @@ export function HouseholdExpenseForm({
           ))}
         </select>
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Responsable del gasto</span>
-          <select
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            name="responsibleMembershipId"
-            required
-          >
-            <option value="">Selecciona a la persona</option>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Responsable</span>
+          <select name="responsibleMembershipId" required>
+            <option value="">Selecciona persona</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.label}
@@ -234,14 +154,10 @@ export function HouseholdExpenseForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Quién pagó</span>
-          <select
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-            name="paidByMembershipId"
-            required
-          >
-            <option value="">Selecciona a la persona</option>
+        <label className="p-field">
+          <span>Quién pagó</span>
+          <select name="paidByMembershipId" required>
+            <option value="">Selecciona persona</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.label}
@@ -250,32 +166,17 @@ export function HouseholdExpenseForm({
           </select>
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Descripción (opcional)</span>
-        <input
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          maxLength={500}
-          name="note"
-          placeholder="Por ejemplo, compra de carne"
-        />
+      <label className="p-field">
+        <span>Nota (opcional)</span>
+        <input maxLength={500} name="note" placeholder="Ej. Compra de mercado" />
       </label>
-      {state.message && (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`text-sm ${
-            state.status === "error" ? "text-red-700" : "text-[#214b37]"
-          }`}
-        >
-          {state.message}
-        </p>
-      )}
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24533d] disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isPending || categories.length === 0 || members.length === 0}
-        type="submit"
-      >
-        {isPending ? "Registrando..." : "Registrar gasto"}
-      </button>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Registrar gasto"
+        pendingLabel="Registrando..."
+        disabled={categories.length === 0 || members.length === 0}
+      />
     </form>
   );
 }

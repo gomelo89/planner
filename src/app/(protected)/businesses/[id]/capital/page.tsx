@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { WithdrawalForm } from "./withdrawal-form";
 import { Modal } from "@/components/modal";
+import { EmptyState } from "@/components/form-controls";
 import {
   IconArrowLeft,
   IconChart,
@@ -72,15 +73,15 @@ async function BusinessCapital({ params }: CapitalPageProps) {
   const canManage = Boolean(permissionResult.data && membershipResult.data);
   if (!canManage) {
     return (
-      <div className="planner-card">
-        <p className="planner-empty">
-          Solo el administrador puede retirar utilidades de este emprendimiento.
-        </p>
-        <Link href={`/businesses/${id}`} className="planner-back-link mt-3 mb-0">
-          <IconArrowLeft size={15} />
-          <span>Volver al emprendimiento</span>
-        </Link>
-      </div>
+      <EmptyState
+        title="Acceso restringido"
+        description="Solo el administrador puede retirar utilidades de este emprendimiento."
+        action={
+          <Link href={`/businesses/${id}`} className="basic-button basic-button-sm">
+            Volver al negocio
+          </Link>
+        }
+      />
     );
   }
 
@@ -142,7 +143,7 @@ async function BusinessCapital({ params }: CapitalPageProps) {
   return (
     <div>
       <Link href={`/businesses/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {business.name}</span>
       </Link>
 
@@ -153,9 +154,11 @@ async function BusinessCapital({ params }: CapitalPageProps) {
         </div>
         <Modal
           buttonLabel="Retirar utilidades"
-          title="Retirar utilidades al hogar"
+          title="Retirar utilidades"
+          subtitle="Transfiere utilidades disponibles a tu billetera personal."
           buttonClassName="basic-button basic-button-primary"
-          icon={<IconSwap size={17} />}
+          icon={<IconSwap size={16} />}
+          size="sm"
         >
           <WithdrawalForm
             businessId={id}
@@ -170,9 +173,9 @@ async function BusinessCapital({ params }: CapitalPageProps) {
       <section className="planner-kpi-grid">
         <article className="planner-kpi-card income-kpi">
           <div className="planner-kpi-top">
-            <span>Utilidad disponible</span>
+            <span>Disponible</span>
             <span className="planner-kpi-icon">
-              <IconChart size={16} />
+              <IconChart size={14} />
             </span>
           </div>
           <strong>{formatMoney(Math.max(0, availableProfit))}</strong>
@@ -180,9 +183,9 @@ async function BusinessCapital({ params }: CapitalPageProps) {
         </article>
         <article className="planner-kpi-card balance-kpi">
           <div className="planner-kpi-top">
-            <span>Aportes recibidos</span>
+            <span>Aportes</span>
             <span className="planner-kpi-icon">
-              <IconTrendingUp size={16} />
+              <IconTrendingUp size={14} />
             </span>
           </div>
           <strong>{formatMoney(capitalInvestments)}</strong>
@@ -190,9 +193,9 @@ async function BusinessCapital({ params }: CapitalPageProps) {
         </article>
         <article className="planner-kpi-card expense-kpi">
           <div className="planner-kpi-top">
-            <span>Utilidades retiradas</span>
+            <span>Retiros</span>
             <span className="planner-kpi-icon">
-              <IconTrendingDown size={16} />
+              <IconTrendingDown size={14} />
             </span>
           </div>
           <strong>{formatMoney(profitWithdrawals)}</strong>
@@ -200,56 +203,51 @@ async function BusinessCapital({ params }: CapitalPageProps) {
         </article>
         <article className="planner-kpi-card alert-kpi">
           <div className="planner-kpi-top">
-            <span>Operación neta</span>
+            <span>Operación</span>
             <span className="planner-kpi-icon">
-              <IconSwap size={16} />
+              <IconSwap size={14} />
             </span>
           </div>
           <strong>{formatMoney(regularIncome - regularExpenses)}</strong>
-          <small>Ingresos menos gastos</small>
+          <small>Neto operativo</small>
         </article>
       </section>
 
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Auditoría</p>
-            <h2>Movimientos de capital</h2>
+      {movements.length > 0 ? (
+        <section className="planner-card planner-card-flush">
+          <div className="p-list">
+            {movements.map((movement) => (
+              <article key={movement.id} className="p-list-row">
+                <div className="p-list-main">
+                  <p className="p-list-title">
+                    {movement.kind === "capital_investment"
+                      ? "Aporte recibido"
+                      : "Retiro de utilidades"}
+                  </p>
+                  <p className="p-list-meta">
+                    {movement.occurred_on}
+                    {movement.note ? ` · ${movement.note}` : ""}
+                  </p>
+                </div>
+                <p
+                  className={
+                    movement.kind === "capital_investment" ? "p-amount-in" : "p-amount-out"
+                  }
+                >
+                  {movement.kind === "capital_investment" ? "+" : "-"}
+                  {formatMoney(Number(movement.amount))}
+                </p>
+              </article>
+            ))}
           </div>
-          <span className="planner-pill neutral">{movements.length}</span>
-        </div>
-        <div className="divide-y divide-[#ecf0ea]">
-          {movements.map((movement) => (
-            <article
-              key={movement.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#1b2b21]">
-                  {movement.kind === "capital_investment"
-                    ? "Aporte recibido"
-                    : "Retiro de utilidades"}
-                </p>
-                <p className="mt-0.5 text-xs text-[#66756b]">
-                  {movement.occurred_on}
-                  {movement.note ? ` · ${movement.note}` : ""}
-                </p>
-              </div>
-              <p
-                className={`shrink-0 text-sm font-bold tabular-nums ${
-                  movement.kind === "capital_investment" ? "text-[#1f6f54]" : "text-[#b42318]"
-                }`}
-              >
-                {movement.kind === "capital_investment" ? "+" : "-"}
-                {formatMoney(Number(movement.amount))}
-              </p>
-            </article>
-          ))}
-          {movements.length === 0 && (
-            <p className="planner-empty py-4">No hay aportes ni retiros registrados.</p>
-          )}
-        </div>
-      </section>
+        </section>
+      ) : (
+        <EmptyState
+          icon={<IconSwap size={18} />}
+          title="Sin movimientos de capital"
+          description="No hay aportes ni retiros registrados en este negocio."
+        />
+      )}
     </div>
   );
 }

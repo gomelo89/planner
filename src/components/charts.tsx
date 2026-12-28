@@ -11,14 +11,14 @@ type ComparisonGroup = {
 };
 
 const PALETTE = [
-  "#1f6f54",
-  "#3b9a75",
+  "#187252",
+  "#3b82f6",
   "#d97706",
-  "#4774b8",
-  "#b45348",
-  "#7b61a8",
-  "#6b8f71",
-  "#94a399",
+  "#8b5cf6",
+  "#dc5b5b",
+  "#0891b2",
+  "#64748b",
+  "#94a3b8",
 ];
 
 function formatCompact(value: number, currency: string) {
@@ -66,8 +66,8 @@ export function DonutChart({
     );
   }
 
-  const size = 168;
-  const strokeWidth = 24;
+  const size = 156;
+  const strokeWidth = 20;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const arcs = clean.reduce<
@@ -102,7 +102,11 @@ export function DonutChart({
           height={size}
           viewBox={`0 0 ${size} ${size}`}
           role="img"
-          aria-label={title ? `${title}: total ${formatFull(total, currency)}` : `Total ${formatFull(total, currency)}`}
+          aria-label={
+            title
+              ? `${title}: total ${formatFull(total, currency)}`
+              : `Total ${formatFull(total, currency)}`
+          }
           className="planner-donut-svg"
         >
           <circle
@@ -110,7 +114,7 @@ export function DonutChart({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#edf1ec"
+            stroke="var(--surface-subtle)"
             strokeWidth={strokeWidth}
           />
           {arcs.map((arc, idx) => (
@@ -180,25 +184,29 @@ export function ComparisonBarChart({
     <div className="planner-bars-wrap">
       <div className="planner-bars-legend" aria-hidden="true">
         <span>
-          <i style={{ background: "#1f6f54" }} /> Ingresos
+          <i style={{ background: "var(--primary-accent)" }} /> Ingresos
         </span>
         <span>
-          <i style={{ background: "#c0564a" }} /> Gastos
+          <i style={{ background: "#dc5b5b" }} /> Gastos
         </span>
       </div>
       <div className="planner-bars-list">
         {groups.map((group) => {
-          const incomePct = maxValue > 0 ? Math.max((group.income / maxValue) * 100, group.income > 0 ? 4 : 0) : 0;
-          const expensePct = maxValue > 0 ? Math.max((group.expense / maxValue) * 100, group.expense > 0 ? 4 : 0) : 0;
+          const incomePct =
+            maxValue > 0 ? Math.max((group.income / maxValue) * 100, group.income > 0 ? 4 : 0) : 0;
+          const expensePct =
+            maxValue > 0
+              ? Math.max((group.expense / maxValue) * 100, group.expense > 0 ? 4 : 0)
+              : 0;
 
           return (
             <div key={group.label} className="planner-bar-row">
               <div className="planner-bar-head">
                 <strong>{group.label}</strong>
                 <span>
-                  <b className="text-[#1f6f54]">{formatCompact(group.income, currency)}</b>
+                  <b style={{ color: "var(--success)" }}>{formatCompact(group.income, currency)}</b>
                   {" · "}
-                  <b className="text-[#a8463a]">{formatCompact(group.expense, currency)}</b>
+                  <b style={{ color: "var(--danger)" }}>{formatCompact(group.expense, currency)}</b>
                 </span>
               </div>
               <div className="planner-bar-tracks">
@@ -207,20 +215,14 @@ export function ComparisonBarChart({
                   role="img"
                   aria-label={`${group.label} ingresos ${formatFull(group.income, currency)}`}
                 >
-                  <div
-                    className="planner-bar-fill income"
-                    style={{ width: `${incomePct}%` }}
-                  />
+                  <div className="planner-bar-fill income" style={{ width: `${incomePct}%` }} />
                 </div>
                 <div
                   className="planner-bar-track"
                   role="img"
                   aria-label={`${group.label} gastos ${formatFull(group.expense, currency)}`}
                 >
-                  <div
-                    className="planner-bar-fill expense"
-                    style={{ width: `${expensePct}%` }}
-                  />
+                  <div className="planner-bar-fill expense" style={{ width: `${expensePct}%` }} />
                 </div>
               </div>
             </div>
@@ -244,15 +246,19 @@ export function TaskDistributionBar({
 }) {
   const total = overdue + today + upcoming + done;
   const items = [
-    { label: "Vencidas", value: overdue, color: "#c0564a" },
+    { label: "Vencidas", value: overdue, color: "#dc5b5b" },
     { label: "Hoy", value: today, color: "#d97706" },
     { label: "Próximas", value: upcoming, color: "#3b82f6" },
-    { label: "Hechas", value: done, color: "#1f6f54" },
+    { label: "Hechas", value: done, color: "#187252" },
   ];
 
   return (
     <div className="planner-task-chart">
-      <div className="planner-task-chart-bar" role="img" aria-label={`Resumen de ${total} tareas`}>
+      <div
+        className="planner-task-chart-bar"
+        role="img"
+        aria-label={`Resumen de ${total} tareas`}
+      >
         {total > 0 ? (
           items
             .filter((item) => item.value > 0)
@@ -267,7 +273,7 @@ export function TaskDistributionBar({
               />
             ))
         ) : (
-          <span style={{ width: "100%", background: "#e9eee8" }} />
+          <span style={{ width: "100%", background: "var(--surface-subtle)" }} />
         )}
       </div>
       <div className="planner-task-chart-stats">
@@ -299,11 +305,7 @@ export function ProgressMeter({
   abovePace?: boolean;
 }) {
   const clamped = Math.min(100, Math.max(0, percent));
-  const color = exceeded
-    ? "#c0564a"
-    : abovePace
-      ? "#d97706"
-      : "#1f6f54";
+  const color = exceeded ? "#dc5b5b" : abovePace ? "#d97706" : "var(--primary-accent)";
 
   return (
     <div

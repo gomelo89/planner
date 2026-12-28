@@ -8,6 +8,7 @@ import { ThemeSettings } from "@/components/theme-settings";
 import {
   IconBell,
   IconBriefcase,
+  IconCalendar,
   IconClose,
   IconHome,
   IconHouseholds,
@@ -52,10 +53,11 @@ export function AppShell({
 
   const primaryLinks = [
     { href: "/", label: "Resumen", icon: IconHome },
-    { href: "/workspaces", label: "Hogares", icon: IconHouseholds },
-    { href: "/businesses", label: "Negocios", icon: IconBriefcase },
     { href: "/personal/tasks", label: "Mis tareas", icon: IconTasks },
     { href: "/personal/finance", label: "Mis finanzas", icon: IconWallet },
+    { href: "/personal/investments", label: "Capital", icon: IconSwap },
+    { href: "/workspaces", label: "Hogares", icon: IconHouseholds },
+    { href: "/businesses", label: "Negocios", icon: IconBriefcase },
   ];
 
   const closeDrawer = useCallback(() => {
@@ -109,11 +111,13 @@ export function AppShell({
     );
     observer.observe(sheet);
 
-    // Fallback backdrop fade when scroll-driven animations aren't supported
     const needsScrollFallback = !window.CSS?.supports?.("animation-timeline: scroll()");
     function handleScroll() {
       if (!drawer || !scroller || !sheet) return;
-      const ratio = Math.min(1, Math.max(0, 1 - scroller.scrollLeft / Math.max(sheet.offsetWidth, 1)));
+      const ratio = Math.min(
+        1,
+        Math.max(0, 1 - scroller.scrollLeft / Math.max(sheet.offsetWidth, 1)),
+      );
       drawer.style.setProperty("--drawer-backdrop", String(ratio));
     }
     if (needsScrollFallback) {
@@ -147,7 +151,6 @@ export function AppShell({
     };
   }, [closeDrawer]);
 
-  // Close drawer after route navigation
   useEffect(() => {
     if (drawerRef.current?.open) {
       closeDrawer();
@@ -158,8 +161,158 @@ export function AppShell({
 
   return (
     <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header-inner">
+      {/* Desktop Minimalist Sidebar */}
+      <aside className="app-sidebar" aria-label="Menú lateral">
+        <div className="sidebar-header">
+          <Link href="/" className="app-brand">
+            <span className="app-brand-mark" aria-hidden="true">
+              P
+            </span>
+            <span>Planner</span>
+          </Link>
+          <Link
+            href="/notifications"
+            className="app-icon-btn"
+            aria-label={
+              unreadNotifications > 0
+                ? `Notificaciones, ${unreadNotifications} sin leer`
+                : "Notificaciones"
+            }
+          >
+            <IconBell size={17} />
+            {unreadNotifications > 0 && (
+              <span className="app-notif-badge" aria-hidden="true">
+                {badgeLabel}
+              </span>
+            )}
+          </Link>
+        </div>
+
+        <nav aria-label="Navegación principal">
+          <div className="sidebar-section">
+            <p className="sidebar-section-label">General</p>
+            <ul className="sidebar-nav">
+              {primaryLinks.map((link) => {
+                const Icon = link.icon;
+                const active = isActiveRoute(pathname, link.href);
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="sidebar-link"
+                      aria-current={active ? "page" : undefined}
+                    >
+                      <Icon size={16} />
+                      <span className="sidebar-label">{link.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {households.length > 0 && (
+            <div className="sidebar-section">
+              <p className="sidebar-section-label">Hogares</p>
+              <ul className="sidebar-nav">
+                {households.map((workspace) => {
+                  const href = `/workspaces/${workspace.id}`;
+                  return (
+                    <li key={workspace.id}>
+                      <Link
+                        href={href}
+                        className="sidebar-link"
+                        aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
+                      >
+                        <span className="app-workspace-dot household" aria-hidden="true" />
+                        <span className="sidebar-label">{workspace.name}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {businesses.length > 0 && (
+            <div className="sidebar-section">
+              <p className="sidebar-section-label">Emprendimientos</p>
+              <ul className="sidebar-nav">
+                {businesses.map((workspace) => {
+                  const href = `/businesses/${workspace.id}`;
+                  return (
+                    <li key={workspace.id}>
+                      <Link
+                        href={href}
+                        className="sidebar-link"
+                        aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
+                      >
+                        <span className="app-workspace-dot business" aria-hidden="true" />
+                        <span className="sidebar-label">{workspace.name}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          <div className="sidebar-section">
+            <p className="sidebar-section-label">Sistema</p>
+            <ul className="sidebar-nav">
+              <li>
+                <Link
+                  href="/settings/integrations"
+                  className="sidebar-link"
+                  aria-current={
+                    isActiveRoute(pathname, "/settings/integrations") ? "page" : undefined
+                  }
+                >
+                  <IconCalendar size={16} />
+                  <span className="sidebar-label">Integraciones</span>
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/notifications"
+                  className="sidebar-link"
+                  aria-current={isActiveRoute(pathname, "/notifications") ? "page" : undefined}
+                >
+                  <IconBell size={16} />
+                  <span className="sidebar-label">Notificaciones</span>
+                  {unreadNotifications > 0 && (
+                    <span className="sidebar-badge">{badgeLabel}</span>
+                  )}
+                </Link>
+              </li>
+              {isSuperadmin && (
+                <li>
+                  <Link
+                    href="/admin/users"
+                    className="sidebar-link"
+                    aria-current={isActiveRoute(pathname, "/admin") ? "page" : undefined}
+                  >
+                    <IconShield size={16} />
+                    <span className="sidebar-label">Administración</span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </div>
+        </nav>
+
+        <div className="sidebar-footer">
+          <div className="sidebar-footer-row">
+            <LogoutButton />
+            <ThemeSettings />
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="app-main-wrap">
+        {/* Mobile Minimal Topbar */}
+        <header className="app-topbar">
           <button
             type="button"
             className="app-menu-button"
@@ -168,7 +321,7 @@ export function AppShell({
             aria-expanded={drawerOpen}
             aria-controls={drawerId}
           >
-            <IconMenu size={22} />
+            <IconMenu size={19} />
           </button>
 
           <Link href="/" className="app-brand">
@@ -178,93 +331,32 @@ export function AppShell({
             <span>Planner</span>
           </Link>
 
-          <nav className="app-desktop-nav" aria-label="Navegación principal">
-            {primaryLinks.map((link) => {
-              const Icon = link.icon;
-              const active = isActiveRoute(pathname, link.href);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? "page" : undefined}
-                >
-                  <Icon size={17} />
-                  <span>{link.label}</span>
-                </Link>
-              );
-            })}
-            {isSuperadmin && (
-              <Link
-                href="/admin/users"
-                aria-current={isActiveRoute(pathname, "/admin") ? "page" : undefined}
-              >
-                <IconShield size={17} />
-                <span>Admin</span>
-              </Link>
-            )}
-          </nav>
-
-          <div className="app-header-actions">
+          <div className="app-topbar-actions">
             <ThemeSettings />
             <Link
               href="/notifications"
-              className="app-icon-link"
+              className="app-icon-btn"
               aria-label={
                 unreadNotifications > 0
                   ? `Notificaciones, ${unreadNotifications} sin leer`
                   : "Notificaciones"
               }
             >
-              <IconBell size={20} />
+              <IconBell size={18} />
               {unreadNotifications > 0 && (
                 <span className="app-notif-badge" aria-hidden="true">
                   {badgeLabel}
                 </span>
               )}
             </Link>
-            <div className="app-logout-desktop">
-              <LogoutButton compact />
-            </div>
           </div>
-        </div>
+        </header>
 
-        {workspaces.length > 0 && (
-          <div className="app-workspaces-strip">
-            <nav className="app-workspaces-strip-inner" aria-label="Tus espacios">
-              <Link href="/" aria-current={pathname === "/" ? "page" : undefined}>
-                Todos
-              </Link>
-              {workspaces.map((workspace) => {
-                const href =
-                  workspace.kind === "household"
-                    ? `/workspaces/${workspace.id}`
-                    : `/businesses/${workspace.id}`;
-                return (
-                  <Link
-                    key={workspace.id}
-                    href={href}
-                    aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
-                  >
-                    <span
-                      className={`app-workspace-dot ${workspace.kind}`}
-                      aria-hidden="true"
-                    />
-                    <span>{workspace.name}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-        )}
-      </header>
+        <main className="app-main">{children}</main>
+      </div>
 
       {/* Mobile Swipeable Navigation Drawer */}
-      <dialog
-        ref={drawerRef}
-        id={drawerId}
-        className="Drawer"
-        aria-label="Menú de navegación"
-      >
+      <dialog ref={drawerRef} id={drawerId} className="Drawer" aria-label="Menú de navegación">
         <div ref={scrollerRef} className="Drawer-scroller">
           <nav ref={sheetRef} className="Drawer-sheet">
             <div className="drawer-header">
@@ -281,12 +373,12 @@ export function AppShell({
                 aria-label="Cerrar menú"
                 autoFocus
               >
-                <IconClose size={19} />
+                <IconClose size={17} />
               </button>
             </div>
 
             <div className="drawer-section">
-              <p className="drawer-section-label">Principal</p>
+              <p className="drawer-section-label">General</p>
               <ul className="drawer-nav-list">
                 {primaryLinks.map((link) => {
                   const Icon = link.icon;
@@ -299,7 +391,7 @@ export function AppShell({
                         aria-current={active ? "page" : undefined}
                         onClick={closeDrawer}
                       >
-                        <Icon size={19} />
+                        <Icon size={17} />
                         <span>{link.label}</span>
                       </Link>
                     </li>
@@ -307,15 +399,15 @@ export function AppShell({
                 })}
                 <li>
                   <Link
-                    href="/personal/investments"
+                    href="/settings/integrations"
                     className="drawer-nav-link"
                     aria-current={
-                      isActiveRoute(pathname, "/personal/investments") ? "page" : undefined
+                      isActiveRoute(pathname, "/settings/integrations") ? "page" : undefined
                     }
                     onClick={closeDrawer}
                   >
-                    <IconSwap size={19} />
-                    <span>Aportes y retiros</span>
+                    <IconCalendar size={17} />
+                    <span>Integraciones</span>
                   </Link>
                 </li>
                 <li>
@@ -325,7 +417,7 @@ export function AppShell({
                     aria-current={isActiveRoute(pathname, "/notifications") ? "page" : undefined}
                     onClick={closeDrawer}
                   >
-                    <IconBell size={19} />
+                    <IconBell size={17} />
                     <span>Notificaciones</span>
                     {unreadNotifications > 0 && (
                       <span className="drawer-badge">{badgeLabel}</span>
@@ -349,10 +441,7 @@ export function AppShell({
                           aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
                           onClick={closeDrawer}
                         >
-                          <span
-                            className="app-workspace-dot household"
-                            aria-hidden="true"
-                          />
+                          <span className="app-workspace-dot household" aria-hidden="true" />
                           <span>{workspace.name}</span>
                         </Link>
                       </li>
@@ -376,10 +465,7 @@ export function AppShell({
                           aria-current={isActiveRoute(pathname, href) ? "page" : undefined}
                           onClick={closeDrawer}
                         >
-                          <span
-                            className="app-workspace-dot business"
-                            aria-hidden="true"
-                          />
+                          <span className="app-workspace-dot business" aria-hidden="true" />
                           <span>{workspace.name}</span>
                         </Link>
                       </li>
@@ -400,7 +486,7 @@ export function AppShell({
                       aria-current={isActiveRoute(pathname, "/admin/users") ? "page" : undefined}
                       onClick={closeDrawer}
                     >
-                      <IconShield size={19} />
+                      <IconShield size={17} />
                       <span>Usuarios</span>
                     </Link>
                   </li>
@@ -413,8 +499,8 @@ export function AppShell({
                       }
                       onClick={closeDrawer}
                     >
-                      <IconHouseholds size={19} />
-                      <span>Crear hogar</span>
+                      <IconHouseholds size={17} />
+                      <span>Hogares</span>
                     </Link>
                   </li>
                   <li>
@@ -426,8 +512,8 @@ export function AppShell({
                       }
                       onClick={closeDrawer}
                     >
-                      <IconBriefcase size={19} />
-                      <span>Crear negocio</span>
+                      <IconBriefcase size={17} />
+                      <span>Negocios</span>
                     </Link>
                   </li>
                 </ul>
@@ -441,16 +527,14 @@ export function AppShell({
         </div>
       </dialog>
 
-      <main className="app-main">{children}</main>
-
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation */}
       <nav className="app-bottom-nav" aria-label="Accesos rápidos">
         <Link
           href="/"
           className="app-bottom-item"
           aria-current={pathname === "/" ? "page" : undefined}
         >
-          <IconHome size={20} />
+          <IconHome size={19} />
           <span>Inicio</span>
         </Link>
         <Link
@@ -458,7 +542,7 @@ export function AppShell({
           className="app-bottom-item"
           aria-current={isActiveRoute(pathname, "/personal/tasks") ? "page" : undefined}
         >
-          <IconTasks size={20} />
+          <IconTasks size={19} />
           <span>Tareas</span>
         </Link>
         <Link
@@ -466,7 +550,7 @@ export function AppShell({
           className="app-bottom-item"
           aria-current={isActiveRoute(pathname, "/personal/finance") ? "page" : undefined}
         >
-          <IconWallet size={20} />
+          <IconWallet size={19} />
           <span>Finanzas</span>
         </Link>
         <Link
@@ -474,7 +558,7 @@ export function AppShell({
           className="app-bottom-item"
           aria-current={isActiveRoute(pathname, "/workspaces") ? "page" : undefined}
         >
-          <IconHouseholds size={20} />
+          <IconHouseholds size={19} />
           <span>Hogares</span>
         </Link>
         <button
@@ -484,8 +568,8 @@ export function AppShell({
           aria-expanded={drawerOpen}
           aria-controls={drawerId}
         >
-          <IconMenu size={20} />
-          <span>Menú</span>
+          <IconMenu size={19} />
+          <span>Más</span>
         </button>
       </nav>
     </div>

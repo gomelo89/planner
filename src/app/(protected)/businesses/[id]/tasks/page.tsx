@@ -5,8 +5,10 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { BusinessTaskCreateForm, BusinessTaskStatusForm } from "./task-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { TaskDistributionBar } from "@/components/charts";
-import { IconArrowLeft, IconCalendar, IconPlus } from "@/components/icons";
+import { IconArrowLeft, IconCalendar, IconCheck, IconEdit, IconPlus } from "@/components/icons";
 
 type BusinessTasksProps = {
   params: Promise<{ id: string }>;
@@ -15,7 +17,7 @@ type BusinessTasksProps = {
 const statusLabels: Record<string, string> = {
   todo: "Pendiente",
   in_progress: "En curso",
-  done: "Completada",
+  done: "Hecha",
   cancelled: "Cancelada",
 };
 
@@ -85,9 +87,10 @@ async function BusinessTasks({ params }: BusinessTasksProps) {
   }
   if (!readResult.data) {
     return (
-      <div className="planner-card">
-        <p className="planner-empty">No tienes permiso para ver estas tareas.</p>
-      </div>
+      <EmptyState
+        title="Sin acceso"
+        description="No tienes permiso para ver las tareas de este negocio."
+      />
     );
   }
 
@@ -138,10 +141,66 @@ async function BusinessTasks({ params }: BusinessTasksProps) {
     );
   }
 
+  const renderCard = (task: (typeof tasks)[number]) => {
+    const isOverdue =
+      task.due_at !== null &&
+      task.status !== "done" &&
+      task.status !== "cancelled" &&
+      task.due_at.slice(0, 10) < today;
+    return (
+      <article key={task.id} className={`planner-task-card ${isOverdue ? "overdue" : ""}`}>
+        <div className="planner-task-card-heading">
+          <h3>{task.title}</h3>
+          <div className="planner-task-card-badges">
+            <span className={`planner-task-status ${isOverdue ? "overdue" : task.status}`}>
+              {isOverdue ? "Vencida" : statusLabels[task.status] ?? task.status}
+            </span>
+            <span className={`planner-task-priority ${task.priority}`}>
+              {task.priority === "high" ? "Alta" : task.priority === "low" ? "Baja" : "Normal"}
+            </span>
+          </div>
+        </div>
+        {task.description && <p className="planner-task-description">{task.description}</p>}
+        {task.due_at && (
+          <p className={`planner-task-due ${isOverdue ? "overdue" : ""}`}>
+            <IconCalendar size={12} />
+            {task.due_at.slice(0, 10)}
+          </p>
+        )}
+        {canUpdate(task) && (
+          <div className="planner-task-actions">
+            <Modal
+              buttonLabel="Gestionar"
+              title={task.title}
+              subtitle="Actualiza el estado o prioridad."
+              buttonClassName="planner-task-action edit"
+              icon={<IconEdit size={13} />}
+              size="sm"
+            >
+              <BusinessTaskStatusForm
+                businessId={id}
+                taskId={task.id}
+                status={task.status}
+                priority={task.priority}
+              />
+            </Modal>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  const renderGrid = (items: typeof tasks, title: string, desc: string) =>
+    items.length > 0 ? (
+      <div className="grid gap-2.5 md:grid-cols-2">{items.map(renderCard)}</div>
+    ) : (
+      <EmptyState icon={<IconCheck size={18} />} title={title} description={desc} />
+    );
+
   return (
     <div>
       <Link href={`/businesses/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {business.name}</span>
       </Link>
 
@@ -152,24 +211,19 @@ async function BusinessTasks({ params }: BusinessTasksProps) {
         </div>
         {canCreate && (
           <Modal
-            buttonLabel="Crear tarea"
-            title="Nueva tarea del emprendimiento"
+            buttonLabel="Nueva tarea"
+            title="Nueva tarea operativa"
+            subtitle="Asigna responsable y fecha límite."
             buttonClassName="basic-button basic-button-primary"
-            icon={<IconPlus size={17} />}
+            icon={<IconPlus size={16} />}
+            size="sm"
           >
             <BusinessTaskCreateForm businessId={id} members={members} />
           </Modal>
         )}
       </header>
 
-      <section className="planner-card mb-4">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Estado</p>
-            <h2>Resumen operativo</h2>
-          </div>
-          <span className="planner-pill neutral">{tasks.length} total</span>
-        </div>
+      <section className="planner-card mb-5">
         <TaskDistributionBar
           overdue={overdueTasks.length}
           today={todayTasks.length}
@@ -178,107 +232,43 @@ async function BusinessTasks({ params }: BusinessTasksProps) {
         />
       </section>
 
-      {[
-        { title: "Vencidas", items: overdueTasks, tone: "danger" },
-        { title: "Hoy", items: todayTasks, tone: "warn" },
-        { title: "Próximas y sin fecha", items: upcomingTasks, tone: "neutral" },
-      ].map((group) => (
-        <section key={group.title} className="planner-card mb-4">
-          <div className="planner-card-header">
-            <h2>{group.title}</h2>
-            <span className={`planner-pill ${group.items.length > 0 ? group.tone : "neutral"}`}>
-              {group.items.length}
-            </span>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {group.items.map((task) => {
-              const isOverdue = task.due_at !== null && task.due_at.slice(0, 10) < today;
-              return (
-                <article
-                  key={task.id}
-                  className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-sm font-bold text-[#1b2b21]">{task.title}</h3>
-                      {task.description && (
-                        <p className="mt-1 text-xs leading-5 text-[#66756b]">{task.description}</p>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span
-                        className={`planner-pill ${
-                          isOverdue ? "danger" : task.status === "in_progress" ? "warn" : ""
-                        }`}
-                      >
-                        {statusLabels[task.status] ?? task.status}
-                      </span>
-                      <span
-                        className={`planner-pill ${
-                          task.priority === "high"
-                            ? "danger"
-                            : task.priority === "low"
-                              ? "neutral"
-                              : ""
-                        }`}
-                      >
-                        {task.priority === "high"
-                          ? "Alta"
-                          : task.priority === "low"
-                            ? "Baja"
-                            : "Normal"}
-                      </span>
-                    </div>
-                  </div>
-                  {task.due_at && (
-                    <p
-                      className={`mt-2 inline-flex items-center gap-1 text-xs ${
-                        isOverdue ? "font-bold text-[#b42318]" : "text-[#66756b]"
-                      }`}
-                    >
-                      <IconCalendar size={13} />
-                      {task.due_at.slice(0, 10)}
-                    </p>
-                  )}
-                  {canUpdate(task) && (
-                    <div className="mt-3 border-t border-[#e5ebe3] pt-3">
-                      <BusinessTaskStatusForm
-                        businessId={id}
-                        taskId={task.id}
-                        status={task.status}
-                        priority={task.priority}
-                      />
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-            {group.items.length === 0 && (
-              <p className="planner-empty md:col-span-2">Sin tareas en esta sección.</p>
-            )}
-          </div>
-        </section>
-      ))}
-
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <h2>Completadas y canceladas</h2>
-          <span className="planner-pill neutral">{closedTasks.length}</span>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {closedTasks.map((task) => (
-            <p
-              key={task.id}
-              className="rounded-xl border border-[#ecf0ea] bg-[#f8faf7] px-3.5 py-2.5 text-sm font-medium text-[#3f5246]"
-            >
-              {task.title}
-            </p>
-          ))}
-          {closedTasks.length === 0 && (
-            <p className="planner-empty">No hay tareas cerradas.</p>
-          )}
-        </div>
-      </section>
+      <ViewTabs
+        ariaLabel="Filtrar tareas del negocio"
+        defaultTab={overdueTasks.length > 0 ? "overdue" : "open"}
+        tabs={[
+          {
+            id: "open",
+            label: "Activas",
+            count: openTasks.length,
+            content: renderGrid(openTasks, "Todo al día", "Sin tareas pendientes."),
+          },
+          {
+            id: "overdue",
+            label: "Vencidas",
+            count: overdueTasks.length,
+            countTone: "danger",
+            content: renderGrid(overdueTasks, "Sin vencidas", "Todo está dentro del plazo."),
+          },
+          {
+            id: "today",
+            label: "Hoy",
+            count: todayTasks.length,
+            content: renderGrid(todayTasks, "Nada para hoy", "No vencen tareas hoy."),
+          },
+          {
+            id: "upcoming",
+            label: "Próximas",
+            count: upcomingTasks.length,
+            content: renderGrid(upcomingTasks, "Sin próximas", "No hay tareas futuras aún."),
+          },
+          {
+            id: "closed",
+            label: "Cerradas",
+            count: closedTasks.length,
+            content: renderGrid(closedTasks, "Sin cerradas", "No hay tareas cerradas aún."),
+          },
+        ]}
+      />
     </div>
   );
 }

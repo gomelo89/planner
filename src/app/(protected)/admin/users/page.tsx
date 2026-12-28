@@ -2,38 +2,33 @@ import Link from "next/link";
 import { requireSuperadmin } from "@/lib/auth";
 import { ActivateUserForm } from "./activate-user-form";
 import { InviteUserForm } from "./invite-user-form";
-import { IconArrowLeft, IconBriefcase, IconHouseholds, IconShield, IconUsers } from "@/components/icons";
 import { Modal } from "@/components/modal";
+import { IconBriefcase, IconHouseholds, IconShield, IconUsers } from "@/components/icons";
 
 export default async function AdminUsersPage() {
   await requireSuperadmin();
 
   return (
     <div>
-      <Link href="/" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver al resumen</span>
-      </Link>
-
       <header className="planner-page-header">
         <div>
           <p className="planner-eyebrow">Superadministración</p>
-          <h1>Usuarios y accesos</h1>
-          <p>Invita personas o activa cuentas pendientes desde ventanas rápidas.</p>
+          <h1>Usuarios</h1>
+          <p>Invita personas o activa cuentas pendientes.</p>
         </div>
       </header>
 
       <nav className="basic-subnav" aria-label="Secciones de administración">
         <Link href="/admin/users" className="basic-button-primary">
-          <IconUsers size={16} />
+          <IconUsers size={15} />
           <span>Usuarios</span>
         </Link>
         <Link href="/admin/households">
-          <IconHouseholds size={16} />
+          <IconHouseholds size={15} />
           <span>Hogares</span>
         </Link>
         <Link href="/admin/businesses">
-          <IconBriefcase size={16} />
+          <IconBriefcase size={15} />
           <span>Emprendimientos</span>
         </Link>
       </nav>
@@ -41,23 +36,21 @@ export default async function AdminUsersPage() {
       <section className="planner-dashboard-grid equal">
         <article className="planner-card">
           <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Invitación estándar</p>
-              <h2>Invitar por correo</h2>
-            </div>
+            <h2>Invitar por correo</h2>
             <span className="planner-kpi-icon">
-              <IconUsers size={17} />
+              <IconUsers size={15} />
             </span>
           </div>
           <p className="planner-empty mb-4">
-            Se envía un enlace para que la persona cree su propia contraseña. La asignación de
-            espacios se configura en el siguiente paso.
+            Envía un enlace de invitación para que el usuario cree su propia contraseña.
           </p>
           <Modal
             buttonLabel="Invitar usuario"
-            title="Invitar usuario por correo"
+            title="Invitar usuario"
+            subtitle="Recibirá un correo para activar su cuenta."
             buttonClassName="basic-button basic-button-primary"
-            icon={<IconUsers size={17} />}
+            icon={<IconUsers size={15} />}
+            size="sm"
           >
             <InviteUserForm />
           </Modal>
@@ -65,23 +58,21 @@ export default async function AdminUsersPage() {
 
         <article className="planner-card">
           <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Acceso excepcional</p>
-              <h2>Activar sin correo</h2>
-            </div>
+            <h2>Activar sin correo</h2>
             <span className="planner-kpi-icon">
-              <IconShield size={17} />
+              <IconShield size={15} />
             </span>
           </div>
           <p className="planner-empty mb-4">
-            Para cuentas ya creadas pero pendientes de confirmación: define una contraseña
-            inicial y activa el acceso directamente.
+            Define una contraseña inicial para activar una cuenta pendiente de confirmación.
           </p>
           <Modal
             buttonLabel="Activar cuenta"
             title="Activar cuenta pendiente"
+            subtitle="Asigna una contraseña inicial segura."
             buttonClassName="basic-button"
-            icon={<IconShield size={17} />}
+            icon={<IconShield size={15} />}
+            size="sm"
           >
             <ActivateUserForm />
           </Modal>

@@ -1,7 +1,8 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
 
 import { useState } from "react";
+import { useToastActionState } from "@/components/toast-provider";
+import { FormActions, FormError, SegmentedChoice } from "@/components/form-controls";
 import {
   createFinancialAccount,
   createPersonalCategory,
@@ -15,68 +16,34 @@ const initialState: PersonalFinanceActionState = {
   message: "",
 };
 
-const fieldClassName = "";
-
-function ActionMessage({ state }: { state: PersonalFinanceActionState }) {
-  if (!state.message) {
-    return null;
-  }
-  return (
-    <p
-      role={state.status === "error" ? "alert" : "status"}
-      className={`text-sm ${state.status === "error" ? "text-red-700" : "text-[#214b37]"}`}
-    >
-      {state.message}
-    </p>
-  );
-}
-
 export function FinancialAccountForm() {
   const [state, formAction, isPending] = useToastActionState(
     createFinancialAccount,
     initialState,
+    { successTitle: "Billetera creada" },
   );
 
   return (
-    <form action={formAction} className="mt-5 grid gap-4 sm:grid-cols-[1fr_130px_150px_auto] sm:items-end">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Nombre</span>
-        <input
-          className={fieldClassName}
-          maxLength={80}
-          name="name"
-          placeholder="Banco, efectivo..."
-          required
-        />
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Nombre</span>
+        <input maxLength={80} name="name" placeholder="Ej. Bancolombia, Efectivo..." required autoFocus />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Moneda</span>
-        <select className={fieldClassName} defaultValue="COP" name="currencyCode">
-          <option value="COP">COP</option>
-          <option value="USD">USD</option>
-        </select>
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Saldo inicial</span>
-        <input
-          className={fieldClassName}
-          defaultValue="0"
-          min="0"
-          name="openingBalance"
-          step="0.01"
-          type="number"
-        />
-      </label>
-      <button
-        className="rounded-xl bg-[#193f30] px-4 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Creando..." : "Crear"}
-      </button>
-      <div className="sm:col-span-4">
-        <ActionMessage state={state} />
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Moneda</span>
+          <select defaultValue="COP" name="currencyCode">
+            <option value="COP">COP — Peso colombiano</option>
+            <option value="USD">USD — Dólar</option>
+          </select>
+        </label>
+        <label className="p-field">
+          <span>Saldo inicial</span>
+          <input defaultValue="0" min="0" name="openingBalance" step="0.01" type="number" />
+        </label>
       </div>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Crear billetera" pendingLabel="Creando..." />
     </form>
   );
 }
@@ -89,48 +56,44 @@ export function PersonalCategoryForm({
   const [state, formAction, isPending] = useToastActionState(
     createPersonalCategory,
     initialState,
+    { successTitle: "Categoría creada" },
   );
+  const [kind, setKind] = useState<"expense" | "income">("expense");
 
   return (
-    <form action={formAction} className="planner-form">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Nombre</span>
-        <input
-          className={fieldClassName}
-          maxLength={80}
-          name="name"
-          placeholder="Alimentación"
-          required
+    <form action={formAction} className="p-form">
+      <div className="p-field">
+        <span>Tipo</span>
+        <input type="hidden" name="kind" value={kind} />
+        <SegmentedChoice
+          ariaLabel="Tipo de categoría"
+          options={[
+            { value: "expense", label: "Gasto", toneClass: "is-expense" },
+            { value: "income", label: "Ingreso", toneClass: "is-income" },
+          ]}
+          value={kind}
+          onChange={setKind}
         />
+      </div>
+      <label className="p-field">
+        <span>Nombre</span>
+        <input maxLength={80} name="name" placeholder="Ej. Alimentación, Salario..." required autoFocus />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Tipo</span>
-          <select className={fieldClassName} defaultValue="expense" name="kind">
-            <option value="expense">Gasto</option>
-            <option value="income">Ingreso</option>
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Categoría principal</span>
-          <select className={fieldClassName} defaultValue="" name="parentCategoryId">
-            <option value="">Crear como principal</option>
-            {roots.map((root) => (
+      <label className="p-field">
+        <span>Categoría principal (opcional)</span>
+        <select defaultValue="" name="parentCategoryId">
+          <option value="">Crear como principal</option>
+          {roots
+            .filter((root) => root.kind === kind)
+            .map((root) => (
               <option key={root.id} value={root.id}>
-                {root.name} · {root.kind === "expense" ? "Gasto" : "Ingreso"}
+                {root.name}
               </option>
             ))}
-          </select>
-        </label>
-      </div>
-      <ActionMessage state={state} />
-      <button
-        className="rounded-xl border border-[#cbd9cb] px-4 py-3 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef] disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Creando..." : "Crear categoría"}
-      </button>
+        </select>
+      </label>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Crear categoría" pendingLabel="Creando..." />
     </form>
   );
 }
@@ -149,44 +112,44 @@ export function PersonalTransactionForm({
   const [state, formAction, isPending] = useToastActionState(
     savePersonalTransaction,
     initialState,
+    { successTitle: "Movimiento registrado" },
   );
   const [direction, setDirection] = useState<"income" | "expense">("expense");
   const directionCategories =
     direction === "income" ? incomeCategories : expenseCategories;
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Tipo</span>
-          <select
-            className={fieldClassName}
-            name="direction"
-            value={direction}
-            onChange={(event) =>
-              setDirection(event.target.value as "income" | "expense")
-            }
-          >
-            <option value="expense">Gasto</option>
-            <option value="income">Ingreso</option>
-          </select>
+    <form action={formAction} className="p-form">
+      <div className="p-field">
+        <span>Tipo de movimiento</span>
+        <input type="hidden" name="direction" value={direction} />
+        <SegmentedChoice
+          ariaLabel="Tipo de movimiento"
+          options={[
+            { value: "expense", label: "Gasto", toneClass: "is-expense" },
+            { value: "income", label: "Ingreso", toneClass: "is-income" },
+          ]}
+          value={direction}
+          onChange={setDirection}
+        />
+      </div>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Monto</span>
+          <input min="0.01" name="amount" placeholder="0.00" required step="0.01" type="number" autoFocus />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Fecha</span>
-          <input
-            className={fieldClassName}
-            defaultValue={today}
-            name="occurredOn"
-            required
-            type="date"
-          />
+        <label className="p-field">
+          <span>Fecha</span>
+          <input defaultValue={today} name="occurredOn" required type="date" />
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Billetera</span>
-          <select className={fieldClassName} name="accountId" required>
-            <option value="">Selecciona una billetera</option>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Billetera</span>
+          <select name="accountId" required disabled={accounts.length === 0}>
+            <option value="">
+              {accounts.length > 0 ? "Selecciona billetera" : "Crea una billetera primero"}
+            </option>
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name} · {account.currencyCode}
@@ -194,20 +157,13 @@ export function PersonalTransactionForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">
-            Categoría de {direction === "income" ? "ingreso" : "gasto"}
-          </span>
-          <select
-            className={fieldClassName}
-            name="categoryId"
-            required
-            disabled={directionCategories.length === 0}
-          >
+        <label className="p-field">
+          <span>Categoría</span>
+          <select name="categoryId" required disabled={directionCategories.length === 0}>
             <option value="">
               {directionCategories.length > 0
-                ? "Selecciona una categoría"
-                : `No hay categorías de ${direction === "income" ? "ingreso" : "gasto"}`}
+                ? "Selecciona categoría"
+                : `Sin categorías de ${direction === "income" ? "ingreso" : "gasto"}`}
             </option>
             {directionCategories.map((category) => (
               <option key={category.id} value={category.id}>
@@ -215,42 +171,25 @@ export function PersonalTransactionForm({
               </option>
             ))}
           </select>
-          {directionCategories.length === 0 && (
-            <small className="mt-2 block text-xs leading-5 text-amber-800">
-              Primero crea una categoría de {direction === "income" ? "ingreso" : "gasto"}
-              con el botón «Categoría» de Mis finanzas. Cada movimiento debe pertenecer a una categoría.
-            </small>
-          )}
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Monto</span>
-          <input
-            className={fieldClassName}
-            min="0.01"
-            name="amount"
-            required
-            step="0.01"
-            type="number"
-          />
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Descripción (opcional)</span>
-        <input
-          className={fieldClassName}
-          maxLength={500}
-          name="note"
-          placeholder="Ejemplo: supermercado"
-        />
+      {directionCategories.length === 0 && (
+        <p className="p-hint warn">
+          Crea una categoría de {direction === "income" ? "ingreso" : "gasto"} primero usando el
+          botón «Categoría».
+        </p>
+      )}
+      <label className="p-field">
+        <span>Nota (opcional)</span>
+        <input maxLength={500} name="note" placeholder="Ej. Supermercado del mes" />
       </label>
-      <ActionMessage state={state} />
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-        disabled={isPending || accounts.length === 0 || directionCategories.length === 0}
-        type="submit"
-      >
-        {isPending ? "Registrando..." : "Registrar movimiento"}
-      </button>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Registrar"
+        pendingLabel="Registrando..."
+        disabled={accounts.length === 0 || directionCategories.length === 0}
+      />
     </form>
   );
 }
@@ -262,61 +201,52 @@ export function PersonalBudgetForm({
   expenseCategories: { id: string; label: string }[];
   month: string;
 }) {
-  const [state, formAction, isPending] = useToastActionState(savePersonalBudget, initialState);
+  const [state, formAction, isPending] = useToastActionState(
+    savePersonalBudget,
+    initialState,
+    { successTitle: "Presupuesto guardado" },
+  );
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Categoría</span>
-          <select className={fieldClassName} name="categoryId" required>
-            <option value="">Selecciona una categoría</option>
-            {expenseCategories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.label}
-              </option>
-            ))}
-          </select>
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Categoría de gasto</span>
+        <select name="categoryId" required disabled={expenseCategories.length === 0}>
+          <option value="">
+            {expenseCategories.length > 0
+              ? "Selecciona categoría"
+              : "Crea una categoría de gasto primero"}
+          </option>
+          {expenseCategories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Límite mensual</span>
+          <input min="0.01" name="amountLimit" placeholder="0.00" required step="0.01" type="number" />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Moneda</span>
-          <select className={fieldClassName} defaultValue="COP" name="currencyCode">
+        <label className="p-field">
+          <span>Moneda</span>
+          <select defaultValue="COP" name="currencyCode">
             <option value="COP">COP</option>
             <option value="USD">USD</option>
           </select>
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Mes</span>
-          <input
-            className={fieldClassName}
-            defaultValue={month}
-            name="month"
-            required
-            type="month"
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Límite</span>
-          <input
-            className={fieldClassName}
-            min="0.01"
-            name="amountLimit"
-            required
-            step="0.01"
-            type="number"
-          />
-        </label>
-      </div>
-      <ActionMessage state={state} />
-      <button
-        className="rounded-xl border border-[#cbd9cb] px-4 py-3 text-sm font-semibold text-[#214b37] hover:bg-[#eff4ef] disabled:opacity-60"
-        disabled={isPending || expenseCategories.length === 0}
-        type="submit"
-      >
-        {isPending ? "Guardando..." : "Guardar presupuesto"}
-      </button>
+      <label className="p-field">
+        <span>Mes</span>
+        <input defaultValue={month} name="month" required type="month" />
+      </label>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Guardar presupuesto"
+        disabled={expenseCategories.length === 0}
+      />
     </form>
   );
 }

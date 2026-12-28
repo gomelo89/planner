@@ -1,7 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type ReactNode,
+} from "react";
 import { IconClose } from "@/components/icons";
+
+const ModalCloseContext = createContext<(() => void) | null>(null);
+
+export function useModalClose() {
+  return useContext(ModalCloseContext);
+}
 
 type ModalProps = {
   buttonLabel: string;
@@ -9,7 +23,10 @@ type ModalProps = {
   subtitle?: string;
   children: ReactNode;
   buttonClassName?: string;
+  buttonAriaLabel?: string;
   icon?: ReactNode;
+  size?: "sm" | "md" | "lg";
+  hideButtonLabel?: boolean;
 };
 
 let supportsDisplayTransition: boolean | undefined;
@@ -47,7 +64,7 @@ async function closeTopLayer(dialog: HTMLDialogElement) {
     if (animations.length > 0) {
       await Promise.race([
         Promise.allSettled(animations.map((animation) => animation.finished)),
-        new Promise((resolve) => setTimeout(resolve, 400)),
+        new Promise((resolve) => setTimeout(resolve, 300)),
       ]);
     }
     if (!dialog.hasAttribute("data-closing")) return;
@@ -63,10 +80,19 @@ export function Modal({
   subtitle,
   children,
   buttonClassName = "basic-button",
+  buttonAriaLabel,
   icon,
+  size = "md",
+  hideButtonLabel = false,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+
+  const closeModal = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    void closeTopLayer(dialog);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -80,7 +106,6 @@ export function Modal({
       }
     }
 
-    // Fallback for browsers without <dialog closedby="any"> support (e.g. Safari)
     function handleBackdropClick(event: MouseEvent) {
       if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
       if (event.target !== dialog) return;
@@ -112,21 +137,23 @@ export function Modal({
     }
   }
 
-  function closeModal() {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    void closeTopLayer(dialog);
-  }
+  const sizeClass = size === "sm" ? "modal-sm" : size === "lg" ? "modal-lg" : "";
 
   return (
     <>
-      <button type="button" className={buttonClassName} onClick={openModal}>
+      <button
+        type="button"
+        className={buttonClassName}
+        onClick={openModal}
+        aria-label={buttonAriaLabel}
+        title={hideButtonLabel ? buttonLabel : undefined}
+      >
         {icon}
-        <span>{buttonLabel}</span>
+        {!hideButtonLabel && <span>{buttonLabel}</span>}
       </button>
       <dialog
         ref={dialogRef}
-        className="basic-modal"
+        className={`basic-modal ${sizeClass}`.trim()}
         aria-labelledby={titleId}
         {...({ closedby: "any" } as Record<string, string>)}
       >
@@ -142,10 +169,14 @@ export function Modal({
             onClick={closeModal}
             aria-label="Cerrar ventana"
           >
-            <IconClose size={18} />
+            <IconClose size={16} />
           </button>
         </div>
-        <div className="basic-modal-body">{children}</div>
+        <div className="basic-modal-body">
+          <ModalCloseContext.Provider value={closeModal}>
+            {children}
+          </ModalCloseContext.Provider>
+        </div>
       </dialog>
     </>
   );

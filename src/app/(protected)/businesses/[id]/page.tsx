@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { BusinessMemberForm } from "../member-form";
 import { Modal } from "@/components/modal";
+import { EmptyState } from "@/components/form-controls";
 import {
   IconArrowLeft,
   IconArrowUpRight,
@@ -85,95 +86,96 @@ async function BusinessDetails({ params }: BusinessPageProps) {
   return (
     <div>
       <Link href="/businesses" className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a emprendimientos</span>
       </Link>
 
       <header className="planner-page-header">
         <div>
-          <p className="planner-eyebrow">Emprendimiento · {business.default_currency}</p>
+          <p className="planner-eyebrow">Negocio · {business.default_currency}</p>
           <h1>{business.name}</h1>
-          <p>Coordina tareas, finanzas operativas y movimientos de capital.</p>
         </div>
         {canManageMembers && (
           <Modal
             buttonLabel="Agregar miembro"
-            title={`Agregar miembro a ${business.name}`}
+            title="Agregar miembro"
+            subtitle={`Incorpora una persona al equipo de ${business.name}.`}
             buttonClassName="basic-button basic-button-primary"
-            icon={<IconUsers size={17} />}
+            icon={<IconUsers size={15} />}
           >
             <BusinessMemberForm businessId={id} />
           </Modal>
         )}
       </header>
 
-      <section className="workspace-quick-grid mb-4" aria-label="Módulos del emprendimiento">
+      <section className="workspace-quick-grid three mb-5" aria-label="Módulos del emprendimiento">
         <Link href={`/businesses/${id}/tasks`} className="workspace-quick-card business">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconTasks size={13} />
+              <IconTasks size={12} />
               Tareas
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Tareas del negocio</strong>
-          <small>Pendientes operativos con prioridad y responsable.</small>
+          <small>Pendientes y responsables.</small>
         </Link>
 
         <Link href={`/businesses/${id}/finance`} className="workspace-quick-card business">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconChart size={13} />
+              <IconChart size={12} />
               Finanzas
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Ingresos y gastos</strong>
-          <small>Movimientos, presupuestos y gráficos en {business.default_currency}.</small>
+          <small>Presupuestos y gráficos en {business.default_currency}.</small>
         </Link>
 
         <Link href={`/businesses/${id}/capital`} className="workspace-quick-card business">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconSwap size={13} />
+              <IconSwap size={12} />
               Capital
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Capital y utilidades</strong>
-          <small>Aportes recibidos y retiro de utilidades disponibles.</small>
+          <small>Aportes recibidos y retiros.</small>
         </Link>
       </section>
 
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Equipo</p>
-            <h2>Equipo y roles</h2>
-          </div>
+      <section className="planner-card planner-card-flush">
+        <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--border-soft)" }}>
+          <h2 className="m-0 text-sm font-semibold">Equipo</h2>
           <span className="planner-pill neutral">{memberships.length}</span>
         </div>
-        <div className="divide-y divide-[#ecf0ea]">
-          {memberships.map((membership) => (
-            <div
-              key={membership.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              <p className="text-sm font-semibold text-[#1b2b21]">
-                {profileById.get(membership.user_id) || "Cuenta invitada"}
-              </p>
-              <div className="flex items-center gap-2">
-                <span className="planner-pill">
-                  {roleById.get(membership.role_id) || "Rol"}
-                </span>
-                <span className="planner-pill neutral">{membership.status}</span>
+        {memberships.length > 0 ? (
+          <div className="p-list">
+            {memberships.map((membership) => (
+              <div key={membership.id} className="p-list-row">
+                <p className="p-list-title">
+                  {profileById.get(membership.user_id) || "Cuenta invitada"}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <span className="planner-pill">
+                    {roleById.get(membership.role_id) || "Rol"}
+                  </span>
+                  <span className="planner-pill neutral">{membership.status}</span>
+                </div>
               </div>
-            </div>
-          ))}
-          {memberships.length === 0 && (
-            <p className="planner-empty py-4">Este emprendimiento aún no tiene equipo.</p>
-          )}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-4">
+            <EmptyState
+              icon={<IconUsers size={18} />}
+              title="Sin equipo"
+              description="Este emprendimiento aún no tiene miembros."
+            />
+          </div>
+        )}
       </section>
     </div>
   );

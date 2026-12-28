@@ -5,8 +5,10 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { TaskCreateForm, TaskStatusForm } from "./task-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { TaskDistributionBar } from "@/components/charts";
-import { IconArrowLeft, IconCalendar, IconPlus } from "@/components/icons";
+import { IconArrowLeft, IconCalendar, IconCheck, IconEdit, IconPlus } from "@/components/icons";
 
 type TasksPageProps = {
   params: Promise<{ id: string }>;
@@ -15,7 +17,7 @@ type TasksPageProps = {
 const statusLabels: Record<string, string> = {
   todo: "Pendiente",
   in_progress: "En curso",
-  done: "Completada",
+  done: "Hecha",
   cancelled: "Cancelada",
 };
 
@@ -92,13 +94,15 @@ async function HouseholdTasks({ params }: TasksPageProps) {
 
   if (!readPermissionResult.data) {
     return (
-      <div className="planner-card">
-        <p className="planner-empty">No tienes permiso para consultar las tareas de este hogar.</p>
-        <Link href={`/workspaces/${id}`} className="planner-back-link mt-3 mb-0">
-          <IconArrowLeft size={15} />
-          <span>Volver al hogar</span>
-        </Link>
-      </div>
+      <EmptyState
+        title="Sin acceso"
+        description="No tienes permiso para consultar las tareas de este hogar."
+        action={
+          <Link href={`/workspaces/${id}`} className="basic-button basic-button-sm">
+            Volver al hogar
+          </Link>
+        }
+      />
     );
   }
 
@@ -127,7 +131,7 @@ async function HouseholdTasks({ params }: TasksPageProps) {
       membership.id,
       {
         userId: membership.user_id,
-        label: profileById.get(membership.user_id) || "Miembro del hogar",
+        label: profileById.get(membership.user_id) || "Miembro",
       },
     ]),
   );
@@ -140,7 +144,7 @@ async function HouseholdTasks({ params }: TasksPageProps) {
   const currentMembership = memberships.find((membership) => membership.user_id === user.id);
   const members = memberships.map((membership) => ({
     id: membership.id,
-    label: profileById.get(membership.user_id) || "Miembro del hogar",
+    label: profileById.get(membership.user_id) || "Miembro",
   }));
   const canManageAll = Boolean(managePermissionResult.data);
   const canUpdateOwn = Boolean(updateOwnPermissionResult.data);
@@ -179,14 +183,18 @@ async function HouseholdTasks({ params }: TasksPageProps) {
     }).format(new Date(value));
   }
 
-  function TaskCard({ task }: { task: (typeof tasks)[number] }) {
-    const taskAssigneeIds = assigneesByTaskId.get(task.id) ??
+  function renderTaskCard(task: (typeof tasks)[number]) {
+    const taskAssigneeIds =
+      assigneesByTaskId.get(task.id) ??
       (task.assignee_membership_id ? [task.assignee_membership_id] : []);
-    const assignee = taskAssigneeIds.length === 0
-      ? "Sin asignar"
-      : memberships.length > 0 && taskAssigneeIds.length === memberships.length
-        ? "Todo el hogar"
-        : taskAssigneeIds.map((membershipId) => memberById.get(membershipId)?.label ?? "Miembro").join(", ");
+    const assignee =
+      taskAssigneeIds.length === 0
+        ? "Sin asignar"
+        : memberships.length > 0 && taskAssigneeIds.length === memberships.length
+          ? "Todo el hogar"
+          : taskAssigneeIds
+              .map((membershipId) => memberById.get(membershipId)?.label ?? "Miembro")
+              .join(", ");
     const creator = task.created_by_membership_id
       ? memberById.get(task.created_by_membership_id)?.label ?? "Miembro"
       : "Miembro";
@@ -197,65 +205,63 @@ async function HouseholdTasks({ params }: TasksPageProps) {
       task.due_at.slice(0, 10) < today;
 
     return (
-      <article className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-bold text-[#1b2b21]">{task.title}</h3>
-            {task.description && (
-              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#66756b]">
-                {task.description}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            <span
-              className={`planner-pill ${
-                isOverdue ? "danger" : task.status === "in_progress" ? "warn" : ""
-              }`}
-            >
-              {statusLabels[task.status] ?? task.status}
+      <article key={task.id} className={`planner-task-card ${isOverdue ? "overdue" : ""}`}>
+        <div className="planner-task-card-heading">
+          <h3>{task.title}</h3>
+          <div className="planner-task-card-badges">
+            <span className={`planner-task-status ${isOverdue ? "overdue" : task.status}`}>
+              {isOverdue ? "Vencida" : statusLabels[task.status] ?? task.status}
             </span>
-            <span
-              className={`planner-pill ${
-                task.priority === "high" ? "danger" : task.priority === "low" ? "neutral" : ""
-              }`}
-            >
+            <span className={`planner-task-priority ${task.priority}`}>
               {task.priority === "high" ? "Alta" : task.priority === "low" ? "Baja" : "Normal"}
             </span>
           </div>
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#66756b]">
+        {task.description && <p className="planner-task-description">{task.description}</p>}
+        <div className="planner-task-meta-row">
           <span>Asignada: {assignee}</span>
           <span>Creó: {creator}</span>
           {task.due_at && (
-            <span
-              className={`inline-flex items-center gap-1 ${
-                isOverdue ? "font-bold text-[#b42318]" : ""
-              }`}
-            >
-              <IconCalendar size={13} />
+            <span className={`planner-task-due ${isOverdue ? "overdue" : ""}`}>
+              <IconCalendar size={12} />
               {formatDueDate(task.due_at)}
             </span>
           )}
         </div>
         {canUpdateTask(task) && (
-          <div className="mt-3 border-t border-[#e5ebe3] pt-3">
-            <TaskStatusForm
-              workspaceId={id}
-              taskId={task.id}
-              status={task.status}
-              priority={task.priority}
-            />
+          <div className="planner-task-actions">
+            <Modal
+              buttonLabel="Gestionar"
+              title={task.title}
+              subtitle="Actualiza el estado o prioridad de la tarea."
+              buttonClassName="planner-task-action edit"
+              icon={<IconEdit size={13} />}
+              size="sm"
+            >
+              <TaskStatusForm
+                workspaceId={id}
+                taskId={task.id}
+                status={task.status}
+                priority={task.priority}
+              />
+            </Modal>
           </div>
         )}
       </article>
     );
   }
 
+  const renderGrid = (items: typeof tasks, title: string, desc: string) =>
+    items.length > 0 ? (
+      <div className="grid gap-2.5 md:grid-cols-2">{items.map(renderTaskCard)}</div>
+    ) : (
+      <EmptyState icon={<IconCheck size={18} />} title={title} description={desc} />
+    );
+
   return (
     <div>
       <Link href={`/workspaces/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {workspace.name}</span>
       </Link>
 
@@ -263,28 +269,21 @@ async function HouseholdTasks({ params }: TasksPageProps) {
         <div>
           <p className="planner-eyebrow">Tareas compartidas</p>
           <h1>{workspace.name}</h1>
-          <p>Asigna pendientes y haz seguimiento a fechas y prioridades.</p>
         </div>
         {canCreate && (
           <Modal
-            buttonLabel="Crear tarea"
+            buttonLabel="Nueva tarea"
             title="Nueva tarea del hogar"
+            subtitle="Asigna responsables, prioridad y fecha."
             buttonClassName="basic-button basic-button-primary"
-            icon={<IconPlus size={17} />}
+            icon={<IconPlus size={16} />}
           >
             <TaskCreateForm workspaceId={id} members={members} />
           </Modal>
         )}
       </header>
 
-      <section className="planner-card mb-4">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Estado</p>
-            <h2>Resumen del hogar</h2>
-          </div>
-          <span className="planner-pill neutral">{tasks.length} total</span>
-        </div>
+      <section className="planner-card mb-5">
         <TaskDistributionBar
           overdue={overdueTasks.length}
           today={todayTasks.length}
@@ -293,43 +292,59 @@ async function HouseholdTasks({ params }: TasksPageProps) {
         />
       </section>
 
-      {[
-        { title: "Vencidas", items: overdueTasks, tone: "danger" },
-        { title: "Hoy", items: todayTasks, tone: "warn" },
-        { title: "Próximas y sin fecha", items: upcomingTasks, tone: "neutral" },
-      ].map((group) => (
-        <section key={group.title} className="planner-card mb-4">
-          <div className="planner-card-header">
-            <h2>{group.title}</h2>
-            <span className={`planner-pill ${group.items.length > 0 ? group.tone : "neutral"}`}>
-              {group.items.length}
-            </span>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {group.items.map((task) => (
-              <TaskCard key={task.id} task={task} />
-            ))}
-            {group.items.length === 0 && (
-              <p className="planner-empty md:col-span-2">Sin tareas en esta sección.</p>
-            )}
-          </div>
-        </section>
-      ))}
-
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <h2>Completadas y canceladas</h2>
-          <span className="planner-pill neutral">{closedTasks.length}</span>
-        </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          {closedTasks.map((task) => (
-            <TaskCard key={task.id} task={task} />
-          ))}
-          {closedTasks.length === 0 && (
-            <p className="planner-empty md:col-span-2">Aún no hay tareas cerradas.</p>
-          )}
-        </div>
-      </section>
+      <ViewTabs
+        ariaLabel="Filtrar tareas del hogar"
+        defaultTab={overdueTasks.length > 0 ? "overdue" : "open"}
+        tabs={[
+          {
+            id: "open",
+            label: "Activas",
+            count: openTasks.length,
+            content: renderGrid(
+              openTasks,
+              "Todo al día",
+              "No hay tareas compartidas pendientes.",
+            ),
+          },
+          {
+            id: "overdue",
+            label: "Vencidas",
+            count: overdueTasks.length,
+            countTone: "danger",
+            content: renderGrid(
+              overdueTasks,
+              "Sin vencidas",
+              "El hogar está al día con sus fechas.",
+            ),
+          },
+          {
+            id: "today",
+            label: "Hoy",
+            count: todayTasks.length,
+            content: renderGrid(todayTasks, "Nada para hoy", "No vencen tareas hoy."),
+          },
+          {
+            id: "upcoming",
+            label: "Próximas",
+            count: upcomingTasks.length,
+            content: renderGrid(
+              upcomingTasks,
+              "Sin próximas",
+              "Crea una tarea para planear la semana.",
+            ),
+          },
+          {
+            id: "closed",
+            label: "Cerradas",
+            count: closedTasks.length,
+            content: renderGrid(
+              closedTasks,
+              "Sin cerradas",
+              "Las tareas completadas o canceladas aparecerán aquí.",
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

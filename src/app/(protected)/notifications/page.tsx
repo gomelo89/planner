@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MarkAllNotificationsForm, MarkNotificationForm } from "./notification-forms";
-import { IconArrowLeft, IconBell } from "@/components/icons";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
+import { IconBell } from "@/components/icons";
 
 export default function NotificationsPage() {
   return (
@@ -28,81 +30,97 @@ async function Notifications() {
   if (error) throw error;
 
   const items = notifications ?? [];
-  const unreadCount = items.filter((notification) => notification.read_at === null).length;
+  const unreadItems = items.filter((notification) => notification.read_at === null);
 
-  return (
-    <div>
-      <Link href="/" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver al resumen</span>
-      </Link>
-
-      <header className="planner-page-header">
-        <div>
-          <p className="planner-eyebrow">Centro de mensajes</p>
-          <h1>Notificaciones</h1>
-          <p>
-            {unreadCount === 0
-              ? "No tienes mensajes sin leer."
-              : `${unreadCount} ${unreadCount === 1 ? "mensaje sin leer" : "mensajes sin leer"}.`}
-          </p>
-        </div>
-        {unreadCount > 0 && <MarkAllNotificationsForm />}
-      </header>
-
-      <section className="planner-card p-0 overflow-hidden">
-        <div className="divide-y divide-[#ecf0ea]">
-          {items.map((notification) => (
-            <article
-              key={notification.id}
-              className={`p-4 sm:p-5 ${
-                notification.read_at === null ? "bg-[#f3f8f4]" : "bg-white"
-              }`}
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
+  const renderList = (list: typeof items, emptyTitle: string, emptyDesc: string) =>
+    list.length > 0 ? (
+      <section className="planner-card planner-card-flush">
+        <div className="p-list">
+          {list.map((notification) => {
+            const isUnread = notification.read_at === null;
+            return (
+              <article
+                key={notification.id}
+                className="p-list-row"
+                style={
+                  isUnread ? { background: "var(--primary-soft)" } : undefined
+                }
+              >
+                <div className="p-list-main">
                   <div className="flex items-center gap-2">
-                    {notification.read_at === null && (
+                    {isUnread && (
                       <span
-                        className="h-2 w-2 rounded-full bg-[#1f6f54]"
+                        className="inline-block h-2 w-2 shrink-0 rounded-full"
+                        style={{ background: "var(--primary-accent)" }}
                         aria-hidden="true"
                       />
                     )}
-                    <p className="text-sm font-bold text-[#1b2b21]">{notification.title}</p>
+                    <p className="p-list-title">{notification.title}</p>
                   </div>
-                  <p className="mt-1 text-sm leading-6 text-[#5b6a60]">{notification.body}</p>
-                  <p className="mt-2 text-xs text-[#7b8980]">
+                  <p className="p-list-meta" style={{ whiteSpace: "normal" }}>
+                    {notification.body}
+                  </p>
+                  <p className="p-hint mt-1">
                     {new Intl.DateTimeFormat("es-CO", {
                       dateStyle: "medium",
                       timeStyle: "short",
                     }).format(new Date(notification.created_at))}
                   </p>
                 </div>
-                {notification.href && (
-                  <Link href={notification.href} className="basic-button">
-                    Abrir
-                  </Link>
-                )}
-              </div>
-              {notification.read_at === null && (
-                <div className="mt-3">
-                  <MarkNotificationForm notificationId={notification.id} />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {notification.href && (
+                    <Link href={notification.href} className="basic-button basic-button-sm">
+                      Abrir
+                    </Link>
+                  )}
+                  {isUnread && <MarkNotificationForm notificationId={notification.id} />}
                 </div>
-              )}
-            </article>
-          ))}
-          {items.length === 0 && (
-            <div className="flex flex-col items-center gap-2 p-10 text-center">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#f4f6f2] text-[#66756b]">
-                <IconBell size={22} />
-              </span>
-              <p className="planner-empty">
-                Por ahora no tienes alertas. Las nuevas aparecerán aquí.
-              </p>
-            </div>
-          )}
+              </article>
+            );
+          })}
         </div>
       </section>
+    ) : (
+      <EmptyState icon={<IconBell size={18} />} title={emptyTitle} description={emptyDesc} />
+    );
+
+  return (
+    <div>
+      <header className="planner-page-header">
+        <div>
+          <p className="planner-eyebrow">Alertas</p>
+          <h1>Notificaciones</h1>
+        </div>
+        {unreadItems.length > 0 && <MarkAllNotificationsForm />}
+      </header>
+
+      <ViewTabs
+        ariaLabel="Filtrar notificaciones"
+        defaultTab={unreadItems.length > 0 ? "unread" : "all"}
+        tabs={[
+          {
+            id: "unread",
+            label: "Sin leer",
+            count: unreadItems.length,
+            countTone: "danger",
+            content: renderList(
+              unreadItems,
+              "Todo leído",
+              "No tienes notificaciones pendientes.",
+            ),
+          },
+          {
+            id: "all",
+            label: "Todas",
+            count: items.length,
+            content: renderList(
+              items,
+              "Sin notificaciones",
+              "Las alertas nuevas aparecerán aquí.",
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

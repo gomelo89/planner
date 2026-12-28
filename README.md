@@ -91,6 +91,20 @@ El proyecto usa Next.js 16 y puede desplegarse en Vercel sin configuración espe
 
 No publiques `SUPABASE_SECRET_KEY` ni `.env.local` en el repositorio. `.gitignore` ya excluye archivos `.env*` excepto `.env.example`.
 
+## Google Calendar
+
+La primera versiÃ³n sincroniza las tareas personales con fecha lÃ­mite de Planner hacia el calendario principal de la cuenta de Google conectada. Los eventos son de dÃ­a completo y Planner sigue siendo la fuente principal; los cambios hechos directamente en Google Calendar no modifican la tarea.
+
+1. En Google Cloud Console crea un proyecto, habilita **Google Calendar API** y configura la pantalla de consentimiento OAuth.
+2. Crea un cliente OAuth de tipo **Web application**.
+3. Agrega como redirect URI local: `http://localhost:3000/api/google-calendar/callback`.
+4. Agrega a `.env.local` `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` y `GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY`.
+5. La clave de cifrado debe ser Base64 y decodificar a 32 bytes.
+6. Aplica `supabase/migrations/20261223100000_google_calendar_task_sync.sql` en el proyecto Supabase usado por Planner.
+7. Abre **Integraciones** dentro de Planner y pulsa **Conectar Google Calendar**.
+
+El token de Google se cifra antes de guardarse en Supabase. Si Google no estÃ¡ disponible, Planner conserva la tarea y registra el Ãºltimo error de sincronizaciÃ³n.
+
 ## Notificaciones internas
 
 La campana disponible en las rutas protegidas muestra tareas asignadas, tareas vencidas, nuevos accesos y movimientos de capital. Las notificaciones se guardan en Supabase y pueden marcarse como leídas desde `/notifications`. No se envían correos ni push externos.

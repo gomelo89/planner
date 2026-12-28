@@ -1,9 +1,10 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
-import { useEffect, useRef } from "react";
-import { Modal } from "@/components/modal";
-import { IconCalendar } from "@/components/icons";
 
+import { useState } from "react";
+import { useToastActionState } from "@/components/toast-provider";
+import { Modal } from "@/components/modal";
+import { FormActions, FormError, SegmentedChoice } from "@/components/form-controls";
+import { IconCalendar, IconCheck, IconClock, IconClose, IconEdit } from "@/components/icons";
 import {
   createPersonalTask,
   updatePersonalTask,
@@ -15,73 +16,59 @@ const initialState: PersonalTaskActionState = {
   message: "",
 };
 
-function ActionMessage({ state }: { state: PersonalTaskActionState }) {
-  if (!state.message || state.status === "success") {
-    return null;
-  }
-
-  return (
-    <p
-      role={state.status === "error" ? "alert" : "status"}
-      className={`text-sm ${state.status === "error" ? "text-red-700" : "text-[#214b37]"}`}
-    >
-      {state.message}
-    </p>
-  );
-}
+const priorityOptions = [
+  { value: "low" as const, label: "Baja" },
+  { value: "normal" as const, label: "Normal" },
+  { value: "high" as const, label: "Alta" },
+];
 
 export function PersonalTaskCreateForm() {
-  const [state, formAction, isPending] = useToastActionState(createPersonalTask, initialState);
+  const [state, formAction, isPending] = useToastActionState(
+    createPersonalTask,
+    initialState,
+    { successTitle: "Tarea creada" },
+  );
+  const [priority, setPriority] = useState<"low" | "normal" | "high">("normal");
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Título</span>
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Título</span>
         <input
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
           maxLength={160}
           name="title"
-          placeholder="Estudiar, reservar cita, pagar..."
+          placeholder="Ej. Pagar servicios, agendar cita..."
           required
+          autoFocus
         />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Notas (opcional)</span>
+      <label className="p-field">
+        <span>Notas (opcional)</span>
         <textarea
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
           maxLength={1500}
           name="description"
+          placeholder="Detalles o pasos rápidos..."
           rows={3}
         />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Fecha límite (opcional)</span>
-        <input
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          name="dueOn"
-          type="date"
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Prioridad</span>
-        <select
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-          defaultValue="normal"
-          name="priority"
-        >
-          <option value="low">Baja</option>
-          <option value="normal">Normal</option>
-          <option value="high">Alta</option>
-        </select>
-      </label>
-      <ActionMessage state={state} />
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Creando..." : "Crear tarea"}
-      </button>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Fecha límite</span>
+          <input name="dueOn" type="date" />
+        </label>
+        <div className="p-field">
+          <span>Prioridad</span>
+          <input type="hidden" name="priority" value={priority} />
+          <SegmentedChoice
+            ariaLabel="Prioridad de la tarea"
+            options={priorityOptions}
+            value={priority}
+            onChange={setPriority}
+          />
+        </div>
+      </div>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Crear tarea" pendingLabel="Creando..." />
     </form>
   );
 }
@@ -97,17 +84,21 @@ export type PersonalTaskCardData = {
 
 export function PersonalTaskCard({ task }: { task: PersonalTaskCardData }) {
   const action = updatePersonalTask.bind(null, task.id);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    closeOnSuccess: false,
+    successTitle: "Tarea actualizada",
+  });
   const dueDate = task.due_at ? task.due_at.slice(0, 10) : "";
   const isOpen = task.status === "todo" || task.status === "in_progress";
   const isOverdue = Boolean(isOpen && dueDate && dueDate < new Date().toISOString().slice(0, 10));
   const statusLabel: Record<string, string> = {
     todo: "Pendiente",
     in_progress: "En curso",
-    done: "Completada",
+    done: "Hecha",
     cancelled: "Cancelada",
   };
-  const priorityLabel = task.priority === "high" ? "Alta" : task.priority === "low" ? "Baja" : "Normal";
+  const priorityLabel =
+    task.priority === "high" ? "Alta" : task.priority === "low" ? "Baja" : "Normal";
 
   return (
     <article className={`planner-task-card ${isOverdue ? "overdue" : ""}`}>
@@ -117,19 +108,24 @@ export function PersonalTaskCard({ task }: { task: PersonalTaskCardData }) {
           <span className={`planner-task-status ${isOverdue ? "overdue" : task.status}`}>
             {isOverdue ? "Vencida" : statusLabel[task.status] ?? task.status}
           </span>
-          <span className="planner-task-priority">{priorityLabel}</span>
+          <span className={`planner-task-priority ${task.priority}`}>{priorityLabel}</span>
         </div>
       </div>
-      <p className="planner-task-description">
-        {task.description?.trim() || "Sin descripción adicional."}
-      </p>
+      {task.description?.trim() && (
+        <p className="planner-task-description">{task.description.trim()}</p>
+      )}
       {task.due_at && (
         <p className={`planner-task-due ${isOverdue ? "overdue" : ""}`}>
-          <IconCalendar size={14} />
-          Vence {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(task.due_at))}
+          <IconCalendar size={13} />
+          <span>
+            {new Intl.DateTimeFormat("es-CO", {
+              dateStyle: "medium",
+              timeZone: "UTC",
+            }).format(new Date(task.due_at))}
+          </span>
         </p>
       )}
-      <div className={`planner-task-actions ${isOpen ? "has-quick-actions" : "edit-only"}`}>
+      <div className="planner-task-actions">
         {isOpen && (
           <form action={formAction} className="planner-task-action-form">
             <input type="hidden" name="title" value={task.title} />
@@ -137,56 +133,78 @@ export function PersonalTaskCard({ task }: { task: PersonalTaskCardData }) {
             <input type="hidden" name="status" value={task.status} />
             <input type="hidden" name="dueOn" value={dueDate} />
             <input type="hidden" name="priority" value={task.priority} />
-            <button className="planner-task-action complete" name="quickAction" value="complete" disabled={isPending}>
-              Completar
+            <button
+              className="planner-task-action complete"
+              name="quickAction"
+              value="complete"
+              disabled={isPending}
+              title="Marcar como hecha"
+            >
+              <IconCheck size={13} />
+              <span>Hecha</span>
             </button>
-            <button className="planner-task-action postpone" name="quickAction" value="postpone" disabled={isPending || !dueDate} title={!dueDate ? "Agrega una fecha límite para poder aplazarla" : "Aplazar un día"}>
-              Aplazar
+            <button
+              className="planner-task-action"
+              name="quickAction"
+              value="postpone"
+              disabled={isPending || !dueDate}
+              title={dueDate ? "Aplazar un día" : "Agrega una fecha para aplazar"}
+            >
+              <IconClock size={13} />
+              <span>+1 día</span>
             </button>
-            <button className="planner-task-action cancel" name="quickAction" value="cancel" disabled={isPending}>
-              Cancelar
+            <button
+              className="planner-task-action cancel"
+              name="quickAction"
+              value="cancel"
+              disabled={isPending}
+              title="Cancelar tarea"
+            >
+              <IconClose size={13} />
             </button>
           </form>
         )}
         <Modal
           buttonLabel="Editar"
           title="Editar tarea"
-          subtitle="Actualiza el título, los detalles o la fecha límite."
+          subtitle="Actualiza los detalles, estado o fecha límite."
           buttonClassName="planner-task-action edit"
+          icon={<IconEdit size={13} />}
+          size="sm"
         >
           <PersonalTaskEditForm task={task} />
         </Modal>
       </div>
-      <ActionMessage state={state} />
+      <FormError state={state} />
     </article>
   );
 }
 
 function PersonalTaskEditForm({ task }: { task: PersonalTaskCardData }) {
   const action = updatePersonalTask.bind(null, task.id);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
-  const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.status === "success") formRef.current?.closest("dialog")?.close();
-  }, [state]);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Cambios guardados",
+  });
+  const [priority, setPriority] = useState<"low" | "normal" | "high">(
+    task.priority === "high" || task.priority === "low" ? task.priority : "normal",
+  );
 
   return (
-    <form ref={formRef} action={formAction} className="planner-task-edit-form">
-      <label>
+    <form action={formAction} className="p-form">
+      <label className="p-field">
         <span>Título</span>
         <input name="title" defaultValue={task.title} maxLength={160} required />
       </label>
-      <label>
+      <label className="p-field">
         <span>Descripción</span>
-        <textarea name="description" defaultValue={task.description ?? ""} maxLength={1500} rows={4} />
+        <textarea name="description" defaultValue={task.description ?? ""} maxLength={1500} rows={3} />
       </label>
-      <div className="planner-task-edit-grid">
-        <label>
+      <div className="p-field-row">
+        <label className="p-field">
           <span>Fecha límite</span>
           <input name="dueOn" type="date" defaultValue={task.due_at?.slice(0, 10) ?? ""} />
         </label>
-        <label>
+        <label className="p-field">
           <span>Estado</span>
           <select name="status" defaultValue={task.status}>
             <option value="todo">Pendiente</option>
@@ -196,18 +214,18 @@ function PersonalTaskEditForm({ task }: { task: PersonalTaskCardData }) {
           </select>
         </label>
       </div>
-      <label>
+      <div className="p-field">
         <span>Prioridad</span>
-        <select name="priority" defaultValue={task.priority}>
-          <option value="low">Baja</option>
-          <option value="normal">Normal</option>
-          <option value="high">Alta</option>
-        </select>
-      </label>
-      <ActionMessage state={state} />
-      <button className="planner-task-edit-save" type="submit" disabled={isPending}>
-        {isPending ? "Guardando..." : "Guardar cambios"}
-      </button>
+        <input type="hidden" name="priority" value={priority} />
+        <SegmentedChoice
+          ariaLabel="Prioridad"
+          options={priorityOptions}
+          value={priority}
+          onChange={setPriority}
+        />
+      </div>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Guardar cambios" />
     </form>
   );
 }

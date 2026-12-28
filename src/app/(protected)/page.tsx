@@ -2,13 +2,17 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ComparisonBarChart, DonutChart } from "@/components/charts";
-import { PersonalTaskCard } from "./personal/tasks/task-forms";
+import { PersonalTaskCard, PersonalTaskCreateForm } from "./personal/tasks/task-forms";
+import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import {
   IconArrowUpRight,
   IconBell,
   IconBriefcase,
   IconChart,
   IconHouseholds,
+  IconPlus,
   IconSwap,
   IconTasks,
   IconTrendingDown,
@@ -179,235 +183,237 @@ export default async function GlobalDashboard() {
     timeZone: "UTC",
   }).format(new Date(`${currentMonth}-01T00:00:00.000Z`));
   const capitalizedMonth = monthLabel[0].toUpperCase() + monthLabel.slice(1);
+
   return (
-    <div className="global-dashboard">
+    <div>
       <header className="planner-page-header">
         <div>
-          <p className="planner-eyebrow">Resumen · {capitalizedMonth}</p>
-          <h1>Todos tus espacios</h1>
-          <p>Controla tareas, presupuestos y finanzas desde un solo lugar.</p>
+          <p className="planner-eyebrow">{capitalizedMonth}</p>
+          <h1>Resumen</h1>
         </div>
         <div className="planner-action-row">
-          <Link href="/personal/finance" className="basic-button basic-button-primary">
-            <IconWallet size={17} />
-            <span>Mis finanzas</span>
-          </Link>
-          <Link href="/personal/tasks" className="basic-button">
-            <IconTasks size={17} />
-            <span>Mis tareas</span>
+          <Modal
+            buttonLabel="Nueva tarea"
+            title="Nueva tarea personal"
+            subtitle="Agrégala rápido a tu lista privada."
+            buttonClassName="basic-button basic-button-primary"
+            icon={<IconPlus size={16} />}
+            size="sm"
+          >
+            <PersonalTaskCreateForm />
+          </Modal>
+          <Link href="/personal/finance" className="basic-button">
+            <IconWallet size={15} />
+            <span>Finanzas</span>
           </Link>
         </div>
       </header>
 
-      <section className="planner-kpi-grid" aria-label="Resumen general del mes">
+      <section className="planner-kpi-grid" aria-label="Indicadores del mes">
         <article className="planner-kpi-card income-kpi">
           <div className="planner-kpi-top">
             <span>Ingresos</span>
             <span className="planner-kpi-icon">
-              <IconTrendingUp size={16} />
+              <IconTrendingUp size={14} />
             </span>
           </div>
           <strong>{formatCop(operatingIncome)}</strong>
-          <small>{hasNonCop ? "Solo COP · sin capital" : "Mes actual · sin capital"}</small>
+          <small>{hasNonCop ? "Solo COP" : "Mes actual"}</small>
         </article>
 
         <article className="planner-kpi-card expense-kpi">
           <div className="planner-kpi-top">
             <span>Gastos</span>
             <span className="planner-kpi-icon">
-              <IconTrendingDown size={16} />
+              <IconTrendingDown size={14} />
             </span>
           </div>
           <strong>{formatCop(operatingExpenses)}</strong>
-          <small>{hasNonCop ? "Solo COP operativo" : "Personal, hogar y negocios"}</small>
+          <small>{hasNonCop ? "Solo COP" : "Operativos"}</small>
         </article>
 
         <article className="planner-kpi-card balance-kpi">
           <div className="planner-kpi-top">
-            <span>Resultado neto</span>
+            <span>Neto</span>
             <span className="planner-kpi-icon">
-              <IconChart size={16} />
+              <IconChart size={14} />
             </span>
           </div>
           <strong>{formatCop(operatingNet)}</strong>
-          <small>Antes de aportes y retiros</small>
+          <small>Sin capital</small>
         </article>
 
         <article className="planner-kpi-card alert-kpi">
           <div className="planner-kpi-top">
-            <span>Alertas sin leer</span>
+            <span>Alertas</span>
             <span className="planner-kpi-icon">
-              <IconBell size={16} />
+              <IconBell size={14} />
             </span>
           </div>
           <strong>{notificationResult.count ?? 0}</strong>
-          <Link href="/notifications">Ver notificaciones →</Link>
+          <Link href="/notifications">Abrir →</Link>
         </article>
       </section>
 
       {hasNonCop && (
-        <p className="planner-form-note mb-3">
-          Este resumen agrupa movimientos en <strong>COP</strong>. Revisa cada espacio en{" "}
+        <p className="p-note mb-4">
+          Este resumen agrupa movimientos en <strong>COP</strong>. Revisa los espacios en{" "}
           <strong>USD</strong> dentro de su propia vista financiera.
         </p>
       )}
 
-      <section className="planner-dashboard-grid equal" aria-label="Gráficos financieros">
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Comparativa mensual</p>
-              <h2>Ingresos vs. gastos por espacio</h2>
-            </div>
-          </div>
-          <ComparisonBarChart
-            currency="COP"
-            groups={[
-              {
-                label: "Personal",
-                income: personalTotals.income,
-                expense: personalTotals.expenses,
-              },
-              {
-                label: "Hogares",
-                income: householdTotals.income,
-                expense: householdTotals.expenses,
-              },
-              {
-                label: "Emprendimientos",
-                income: businessTotals.income,
-                expense: businessTotals.expenses,
-              },
-            ]}
-          />
-        </article>
+      <ViewTabs
+        ariaLabel="Secciones del resumen"
+        tabs={[
+          {
+            id: "overview",
+            label: "Panorama",
+            content: (
+              <div className="planner-dashboard-grid equal">
+                <article className="planner-card">
+                  <div className="planner-card-header">
+                    <h2>Ingresos vs. gastos</h2>
+                  </div>
+                  <ComparisonBarChart
+                    currency="COP"
+                    groups={[
+                      {
+                        label: "Personal",
+                        income: personalTotals.income,
+                        expense: personalTotals.expenses,
+                      },
+                      {
+                        label: "Hogares",
+                        income: householdTotals.income,
+                        expense: householdTotals.expenses,
+                      },
+                      {
+                        label: "Negocios",
+                        income: businessTotals.income,
+                        expense: businessTotals.expenses,
+                      },
+                    ]}
+                  />
+                </article>
 
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Distribución</p>
-              <h2>Gastos operativos (COP)</h2>
-            </div>
-          </div>
-          <DonutChart
-            title="Distribución de gastos operativos"
-            centerLabel="Gastos"
-            currency="COP"
-            emptyText="Registra gastos este mes para ver cómo se reparten."
-            segments={[
-              { label: "Personal", value: personalTotals.expenses, color: "#3b82f6" },
-              { label: "Hogares", value: householdTotals.expenses, color: "#1f6f54" },
-              { label: "Emprendimientos", value: businessTotals.expenses, color: "#d97706" },
-            ]}
-          />
-        </article>
-      </section>
-
-      <section className="planner-dashboard-grid">
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Espacios</p>
-              <h2>Accesos rápidos</h2>
-            </div>
-            <Link href="/workspaces">Ver todos</Link>
-          </div>
-          <div className="workspace-quick-grid">
-            {households.map((workspace) => (
-              <Link
-                key={workspace.id}
-                href={`/workspaces/${workspace.id}`}
-                className="workspace-quick-card household"
-              >
-                <div className="workspace-quick-card-top">
-                  <span className="workspace-quick-badge">
-                    <IconHouseholds size={13} />
-                    Hogar
-                  </span>
-                  <IconArrowUpRight size={16} className="text-[#66756b]" />
-                </div>
-                <strong>{workspace.name}</strong>
-                <small>Presupuestos · tareas · mercado</small>
-              </Link>
-            ))}
-            {businesses.map((workspace) => (
-              <Link
-                key={workspace.id}
-                href={`/businesses/${workspace.id}`}
-                className="workspace-quick-card business"
-              >
-                <div className="workspace-quick-card-top">
-                  <span className="workspace-quick-badge">
-                    <IconBriefcase size={13} />
-                    Negocio · {workspace.default_currency}
-                  </span>
-                  <IconArrowUpRight size={16} className="text-[#66756b]" />
-                </div>
-                <strong>{workspace.name}</strong>
-                <small>Finanzas · tareas · capital</small>
-              </Link>
-            ))}
-            <Link href="/personal/finance" className="workspace-quick-card personal">
-              <div className="workspace-quick-card-top">
-                <span className="workspace-quick-badge">
-                  <IconWallet size={13} />
-                  Personal
-                </span>
-                <IconArrowUpRight size={16} className="text-[#66756b]" />
+                <article className="planner-card">
+                  <div className="planner-card-header">
+                    <h2>Distribución de gastos</h2>
+                  </div>
+                  <DonutChart
+                    title="Distribución de gastos operativos"
+                    centerLabel="Gastos"
+                    currency="COP"
+                    emptyText="Registra gastos este mes para ver el reparto."
+                    segments={[
+                      { label: "Personal", value: personalTotals.expenses, color: "#3b82f6" },
+                      { label: "Hogares", value: householdTotals.expenses, color: "#187252" },
+                      { label: "Negocios", value: businessTotals.expenses, color: "#d97706" },
+                    ]}
+                  />
+                </article>
               </div>
-              <strong>Mis finanzas</strong>
-              <small>Billeteras · categorías · presupuesto</small>
-            </Link>
-            <Link href="/personal/tasks" className="workspace-quick-card personal">
-              <div className="workspace-quick-card-top">
-                <span className="workspace-quick-badge">
-                  <IconTasks size={13} />
-                  Personal
-                </span>
-                <IconArrowUpRight size={16} className="text-[#66756b]" />
+            ),
+          },
+          {
+            id: "tasks",
+            label: "Próximas tareas",
+            count: personalTasks.length,
+            content:
+              personalTasks.length > 0 ? (
+                <div className="grid gap-2.5 md:grid-cols-2">
+                  {personalTasks.map((task) => (
+                    <PersonalTaskCard key={task.id} task={task} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<IconTasks size={18} />}
+                  title="Sin tareas pendientes"
+                  description="Disfruta tu día o crea una nueva tarea desde el botón superior."
+                />
+              ),
+          },
+          {
+            id: "spaces",
+            label: "Espacios",
+            count: sharedWorkspaces.length + 2,
+            content: (
+              <div className="grid gap-4">
+                <div className="workspace-quick-grid three">
+                  {households.map((workspace) => (
+                    <Link
+                      key={workspace.id}
+                      href={`/workspaces/${workspace.id}`}
+                      className="workspace-quick-card household"
+                    >
+                      <div className="workspace-quick-card-top">
+                        <span className="workspace-quick-badge">
+                          <IconHouseholds size={12} />
+                          Hogar
+                        </span>
+                        <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
+                      </div>
+                      <strong>{workspace.name}</strong>
+                      <small>Presupuestos · tareas · mercado</small>
+                    </Link>
+                  ))}
+                  {businesses.map((workspace) => (
+                    <Link
+                      key={workspace.id}
+                      href={`/businesses/${workspace.id}`}
+                      className="workspace-quick-card business"
+                    >
+                      <div className="workspace-quick-card-top">
+                        <span className="workspace-quick-badge">
+                          <IconBriefcase size={12} />
+                          {workspace.default_currency}
+                        </span>
+                        <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
+                      </div>
+                      <strong>{workspace.name}</strong>
+                      <small>Finanzas · tareas · capital</small>
+                    </Link>
+                  ))}
+                  <Link href="/personal/finance" className="workspace-quick-card personal">
+                    <div className="workspace-quick-card-top">
+                      <span className="workspace-quick-badge">
+                        <IconWallet size={12} />
+                        Personal
+                      </span>
+                      <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
+                    </div>
+                    <strong>Mis finanzas</strong>
+                    <small>Billeteras y presupuestos</small>
+                  </Link>
+                  <Link href="/personal/tasks" className="workspace-quick-card personal">
+                    <div className="workspace-quick-card-top">
+                      <span className="workspace-quick-badge">
+                        <IconTasks size={12} />
+                        Personal
+                      </span>
+                      <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
+                    </div>
+                    <strong>Mis tareas</strong>
+                    <small>Pendientes privados</small>
+                  </Link>
+                </div>
+
+                <section className="planner-transfer-strip">
+                  <div>
+                    <h2>Capital y utilidades</h2>
+                    <p>Registra aportes o retiros entre tus billeteras y tus negocios.</p>
+                  </div>
+                  <Link href="/personal/investments" className="basic-button basic-button-sm">
+                    <IconSwap size={14} />
+                    <span>Gestionar</span>
+                  </Link>
+                </section>
               </div>
-              <strong>Mis tareas</strong>
-              <small>Pendientes privados y prioridades</small>
-            </Link>
-          </div>
-          {sharedWorkspaces.length === 0 && (
-            <p className="planner-empty mt-3">Aún no tienes espacios compartidos asignados.</p>
-          )}
-        </article>
-
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Personal</p>
-              <h2>Próximas tareas</h2>
-            </div>
-            <Link href="/personal/tasks">Ver todas</Link>
-          </div>
-          <div className="planner-task-list dashboard-task-list">
-            {personalTasks.map((task) => <PersonalTaskCard key={task.id} task={task} />)}
-            {personalTasks.length === 0 && (
-              <p className="planner-empty">No tienes tareas personales pendientes.</p>
-            )}
-          </div>
-        </article>
-      </section>
-
-      <section className="planner-transfer-card">
-        <div>
-          <p className="planner-eyebrow">Capital y utilidades</p>
-          <h2>Conecta tu hogar con tus emprendimientos</h2>
-          <p>
-            Registra aportes de capital y retiros de utilidades sin duplicarlos en el resumen
-            operativo.
-          </p>
-        </div>
-        <div className="planner-action-row">
-          <Link href="/personal/investments" className="secondary-button">
-            <IconSwap size={17} />
-            <span>Aportes y retiros</span>
-          </Link>
-        </div>
-      </section>
+            ),
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { syncPersonalTaskToGoogleCalendar } from "@/lib/google-calendar";
 
 export type PersonalTaskActionState = {
   status: "idle" | "success" | "error";
@@ -76,7 +77,7 @@ export async function createPersonalTask(
     return { status: "error", message: "Selecciona una prioridad válida." };
   }
 
-  const { error } = await context.supabase.from("tasks").insert({
+  const { data: task, error } = await context.supabase.from("tasks").insert({
     personal_account_id: context.accountId,
     workspace_id: null,
     assignee_membership_id: null,
@@ -85,11 +86,13 @@ export async function createPersonalTask(
     description: description || null,
     due_at: dueOn ? `${dueOn}T23:59:59.999Z` : null,
     priority,
-  });
+  }).select("id").single();
 
   if (error) {
     return { status: "error", message: error.message };
   }
+
+  await syncPersonalTaskToGoogleCalendar(task.id, context.userId);
 
   revalidatePath("/personal/tasks");
   revalidatePath("/");
@@ -174,6 +177,8 @@ export async function updatePersonalTask(
 
   revalidatePath("/personal/tasks");
   revalidatePath("/");
+  await syncPersonalTaskToGoogleCalendar(task.id, context.userId);
+
   const successMessage =
     quickAction === "complete"
       ? "Tarea completada."

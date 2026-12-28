@@ -15,12 +15,20 @@ import {
   AddShoppingItemForm,
   FinalizePurchaseForm,
   MealPlanEntryCard,
-  MealPlanForm,
+  RecipeResultCard,
   ShoppingListItemRow,
 } from "./food-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { ProgressMeter } from "@/components/charts";
-import { IconArrowLeft, IconFood, IconPlus, IconWallet } from "@/components/icons";
+import {
+  IconArrowLeft,
+  IconFood,
+  IconPlus,
+  IconSearch,
+  IconWallet,
+} from "@/components/icons";
 
 type FoodPageProps = {
   params: Promise<{ id: string }>;
@@ -160,15 +168,15 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
 
   if (!readPermissionResult.data) {
     return (
-      <div className="planner-card">
-        <p className="planner-empty">
-          No tienes permiso para consultar la lista de mercado de este hogar.
-        </p>
-        <Link href={`/workspaces/${id}`} className="planner-back-link mt-3 mb-0">
-          <IconArrowLeft size={15} />
-          <span>Volver al hogar</span>
-        </Link>
-      </div>
+      <EmptyState
+        title="Sin acceso"
+        description="No tienes permiso para consultar la lista de mercado de este hogar."
+        action={
+          <Link href={`/workspaces/${id}`} className="basic-button basic-button-sm">
+            Volver al hogar
+          </Link>
+        }
+      />
     );
   }
 
@@ -193,12 +201,12 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
     allMemberships.map((membership) => [
       membership.id,
       membershipProfiles?.find((profile) => profile.id === membership.user_id)?.display_name ||
-        "Miembro del hogar",
+        "Miembro",
     ]),
   );
   const purchaseMembers = allMemberships.map((membership) => ({
     id: membership.id,
-    label: profileByMembershipId.get(membership.id) || "Miembro del hogar",
+    label: profileByMembershipId.get(membership.id) || "Miembro",
   }));
 
   const searchableItems = items.filter((item) => resolveMealDbIngredient(item.name) !== null);
@@ -233,7 +241,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
       searchError = "Selecciona un producto válido de la lista del mes.";
     } else if (source === "themealdb" && !resolvedIngredient) {
       searchError =
-        "TheMealDB busca ingredientes en inglés; este producto aún no tiene una equivalencia disponible.";
+        "TheMealDB busca ingredientes en inglés; este producto aún no tiene equivalencia disponible.";
     }
   }
 
@@ -272,11 +280,12 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
   const capitalizedMonth = monthLabel[0].toUpperCase() + monthLabel.slice(1);
   const today = new Date().toISOString().slice(0, 10);
   const defaultPlanDate = safeMonth === currentMonth ? today : safePeriodStart;
+  const hasSearchPanel = searchRequested || Boolean(searchError || apiError || recipes.length > 0);
 
   return (
     <div>
       <Link href={`/workspaces/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {workspace.name}</span>
       </Link>
 
@@ -284,58 +293,64 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
         <div>
           <p className="planner-eyebrow">Alimentación · {capitalizedMonth}</p>
           <h1>Mercado y recetas</h1>
-          <p>{workspace.name}</p>
         </div>
-        <form action={`/workspaces/${id}/food`} method="get" className="planner-month-form">
-          <input
-            aria-label="Cambiar mes"
-            defaultValue={safeMonth}
-            max="2100-12"
-            min="2000-01"
-            name="month"
-            type="month"
-          />
-          <button type="submit">Ver mes</button>
-        </form>
-      </header>
-
-      {canManage && (
-        <nav className="basic-subnav" aria-label="Acciones de alimentación">
-          <Modal
-            buttonLabel="Agregar producto"
-            title="Agregar producto al mercado"
-            buttonClassName="basic-button basic-button-primary"
-            icon={<IconPlus size={17} />}
-          >
-            <AddShoppingItemForm workspaceId={id} month={safeMonth} />
-          </Modal>
-          {items.length > 0 && (
+        <div className="planner-action-row">
+          <form action={`/workspaces/${id}/food`} method="get" className="planner-month-form">
+            <input
+              aria-label="Cambiar mes"
+              defaultValue={safeMonth}
+              max="2100-12"
+              min="2000-01"
+              name="month"
+              type="month"
+            />
+            <button type="submit">Ir</button>
+          </form>
+          {canManage && (
             <Modal
-              buttonLabel="Finalizar compra"
-              title="Registrar compra de mercado"
-              buttonClassName="basic-button"
-              icon={<IconWallet size={17} />}
+              buttonLabel="Producto"
+              title="Agregar producto"
+              subtitle="Añádelo a la lista de mercado del mes."
+              buttonClassName="basic-button basic-button-primary"
+              icon={<IconPlus size={16} />}
+              size="sm"
             >
-              <FinalizePurchaseForm
-                workspaceId={id}
-                month={safeMonth}
-                members={purchaseMembers}
-                today={today}
-                currency={workspace.default_currency ?? "COP"}
-              />
+              <AddShoppingItemForm workspaceId={id} month={safeMonth} />
             </Modal>
           )}
-          {items.length > 0 && (
-            <Modal
-              buttonLabel="Buscar recetas"
-              title="Explorar recetas"
-              subtitle="Filtra por ingrediente de tu lista de mercado."
-              buttonClassName="basic-button"
-              icon={<IconFood size={17} />}
-            >
-              <form action={`/workspaces/${id}/food`} method="get" className="planner-form">
-                <input name="month" type="hidden" value={safeMonth} />
-                <label>
+        </div>
+      </header>
+
+      {canManage && items.length > 0 && (
+        <nav className="basic-subnav" aria-label="Acciones de alimentación">
+          <Modal
+            buttonLabel="Finalizar compra"
+            title="Registrar compra de mercado"
+            subtitle="Se registrará como gasto en los presupuestos del hogar."
+            buttonClassName="basic-button basic-button-sm"
+            icon={<IconWallet size={14} />}
+            size="sm"
+          >
+            <FinalizePurchaseForm
+              workspaceId={id}
+              month={safeMonth}
+              members={purchaseMembers}
+              today={today}
+              currency={workspace.default_currency ?? "COP"}
+            />
+          </Modal>
+          <Modal
+            buttonLabel="Buscar recetas"
+            title="Explorar recetas"
+            subtitle="Elige un ingrediente de tu lista del mes."
+            buttonClassName="basic-button basic-button-sm"
+            icon={<IconSearch size={14} />}
+            size="sm"
+          >
+            <form action={`/workspaces/${id}/food`} method="get" className="p-form">
+              <input name="month" type="hidden" value={safeMonth} />
+              <div className="p-field-row">
+                <label className="p-field">
                   <span>Comida</span>
                   <select defaultValue={meal ?? "lunch"} name="meal">
                     <option value="breakfast">Desayuno</option>
@@ -343,20 +358,18 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                     <option value="dinner">Cena</option>
                   </select>
                 </label>
-                <label>
-                  <span>Motor de recetas</span>
+                <label className="p-field">
+                  <span>Motor</span>
                   <select defaultValue={source} name="source">
                     <option value="themealdb">TheMealDB</option>
                     <option value="gemini">Gemini (IA)</option>
                   </select>
                 </label>
-                <label>
-                  <span>Ingrediente principal</span>
-                  <select
-                    defaultValue={selectedItem?.id ?? ""}
-                    name="ingredientId"
-                    required
-                  >
+              </div>
+              <div className="p-field-row">
+                <label className="p-field">
+                  <span>Ingrediente</span>
+                  <select defaultValue={selectedItem?.id ?? ""} name="ingredientId" required>
                     {items.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name}
@@ -364,7 +377,7 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                     ))}
                   </select>
                 </label>
-                <label>
+                <label className="p-field">
                   <span>Porciones</span>
                   <input
                     defaultValue={servings >= 1 && servings <= 20 ? servings : 4}
@@ -374,196 +387,154 @@ async function HouseholdFood({ params, searchParams }: FoodPageProps) {
                     type="number"
                   />
                 </label>
-                <button type="submit">Buscar recetas</button>
-              </form>
-            </Modal>
-          )}
+              </div>
+              <div className="p-form-actions">
+                <button type="submit" className="p-submit">
+                  Buscar recetas
+                </button>
+              </div>
+            </form>
+          </Modal>
         </nav>
       )}
 
       {monthError && (
-        <p className="planner-form-message error mb-4" role="alert">
+        <p className="p-form-error mb-4" role="alert">
           El mes indicado no es válido; se muestra el mes actual.
         </p>
       )}
 
-      <section className="planner-dashboard-grid">
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Lista de mercado</p>
-              <h2>{capitalizedMonth}</h2>
-            </div>
-            <span className="planner-pill">
-              {purchasedCount}/{items.length} comprados
-            </span>
-          </div>
-
-          {items.length > 0 && (
-            <div className="mb-4">
-              <ProgressMeter
-                label="Avance de lista de mercado"
-                percent={purchasedPercent}
-              />
-            </div>
-          )}
-
-          {items.length > 0 ? (
-            <ul className="divide-y divide-[#ecf0ea]">
-              {items.map((item) => (
-                <ShoppingListItemRow
-                  key={item.id}
-                  workspaceId={id}
-                  item={{
-                    ...item,
-                    quantity: Number(item.quantity),
-                  }}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
-              {canManage
-                ? "Todavía no hay productos para este mes. Usa «Agregar producto»."
-                : "Todavía no hay productos en la lista de este mes."}
-            </p>
-          )}
-          {unsupportedItemCount > 0 && (
-            <p className="mt-3 text-xs text-[#66756b]">
-              {unsupportedItemCount} producto(s) aún no tienen equivalencia para buscarlos con
-              TheMealDB. Gemini puede sugerir recetas con todos los productos.
-            </p>
-          )}
-        </article>
-
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Plan de comidas</p>
-              <h2>{capitalizedMonth}</h2>
-            </div>
-            <span className="planner-pill neutral">{planItems.length}</span>
-          </div>
-          <div className="space-y-3">
-            {planItems.map((entry) => (
-              <MealPlanEntryCard key={entry.id} workspaceId={id} entry={entry} />
-            ))}
-            {planItems.length === 0 && (
-              <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
-                Todavía no hay recetas en el plan de este mes.
-              </p>
-            )}
-          </div>
-        </article>
-      </section>
-
-      {(searchRequested || searchError || apiError || recipes.length > 0) && (
-        <section className="planner-card mt-4">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Resultados</p>
-              <h2>
-                Recetas para {selectedItem?.name ?? "el ingrediente"}
-              </h2>
-            </div>
-          </div>
-
-          {searchError && (
-            <p className="planner-form-message error" role="alert">
-              {searchError}
-            </p>
-          )}
-          {apiError && (
-            <p className="planner-form-message error" role="alert">
-              {apiError}
-            </p>
-          )}
-          {unavailableDetails > 0 && (
-            <p className="mt-3 text-sm text-amber-800" role="status">
-              No se pudieron cargar los detalles de {unavailableDetails} receta(s).
-            </p>
-          )}
-          {searchRequested && !searchError && !apiError && recipes.length === 0 && (
-            <p className="planner-empty">
-              No encontramos recetas con ese ingrediente y tipo de comida.
-            </p>
-          )}
-
-          {recipes.length > 0 && (
-            <div className="mt-3 space-y-3">
-              {recipes.map((recipe) => (
-                <article
-                  key={recipe.id}
-                  className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
-                  lang="es"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-[#1b2b21]">
-                        {recipe.nameEs || recipe.name}
-                      </h3>
-                      {(recipe.areaEs || recipe.area) && (
-                        <p className="mt-0.5 text-xs text-[#66756b]">
-                          Origen: {recipe.areaEs || recipe.area}
-                        </p>
-                      )}
+      <ViewTabs
+        ariaLabel="Secciones de alimentación"
+        defaultTab={hasSearchPanel ? "recipes" : "list"}
+        tabs={[
+          {
+            id: "list",
+            label: "Mercado",
+            count: items.length,
+            content: (
+              <div className="grid gap-3">
+                {items.length > 0 && (
+                  <section className="planner-card">
+                    <div className="mb-2 flex items-center justify-between text-xs">
+                      <span style={{ color: "var(--muted)" }}>Progreso de compra</span>
+                      <strong>
+                        {purchasedCount}/{items.length} comprados
+                      </strong>
                     </div>
-                    <a
-                      className="text-xs font-bold text-[#1f6f54] hover:underline"
-                      href={recipe.sourceUrl}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
-                      {recipe.provider === "gemini" ? "Acerca de Gemini ↗" : "Ver fuente ↗"}
-                    </a>
-                  </div>
-                  <details className="mt-3">
-                    <summary className="cursor-pointer text-xs font-bold text-[#3f5246]">
-                      Ver ingredientes e instrucciones
-                    </summary>
-                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#5b6a60]">
-                      {recipe.ingredients.map((ingredient, index) => (
-                        <li key={`${ingredient.name}-${index}`}>
-                          {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
-                        </li>
+                    <ProgressMeter label="Avance de lista de mercado" percent={purchasedPercent} />
+                  </section>
+                )}
+
+                {items.length > 0 ? (
+                  <section className="planner-card planner-card-flush">
+                    <ul className="p-list m-0 list-none p-0">
+                      {items.map((item) => (
+                        <ShoppingListItemRow
+                          key={item.id}
+                          workspaceId={id}
+                          item={{
+                            ...item,
+                            quantity: Number(item.quantity),
+                          }}
+                        />
                       ))}
                     </ul>
-                    {recipe.instructions && (
-                      <p className="mt-3 whitespace-pre-line text-xs leading-6 text-[#5b6a60]">
-                        {recipe.instructions}
-                      </p>
-                    )}
-                  </details>
-                  {canManage && meal && (
-                    <MealPlanForm
-                      workspaceId={id}
-                      recipeId={recipe.id}
-                      recipe={recipe}
-                      month={safeMonth}
-                      defaultDate={defaultPlanDate}
-                      defaultMealType={meal}
-                      defaultServings={servings >= 1 && servings <= 20 ? servings : 4}
-                    />
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-
-          <p className="mt-4 text-xs text-[#66756b]">
-            {source === "gemini" ? "Ideas generadas con " : "Datos de "}
-            <a
-              className="font-semibold text-[#1f6f54] hover:underline"
-              href={source === "gemini" ? "https://ai.google.dev/gemini-api" : "https://www.themealdb.com/"}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              {source === "gemini" ? "Gemini" : "TheMealDB"}
-            </a>
-            .
-          </p>
-        </section>
-      )}
+                  </section>
+                ) : (
+                  <EmptyState
+                    icon={<IconFood size={18} />}
+                    title="Lista vacía"
+                    description={
+                      canManage
+                        ? "Agrega productos con el botón «Producto»."
+                        : "Aún no hay productos para este mes."
+                    }
+                  />
+                )}
+                {unsupportedItemCount > 0 && (
+                  <p className="p-hint">
+                    {unsupportedItemCount} producto(s) sin equivalencia en TheMealDB. Usa Gemini para
+                    generar recetas con todos tus ingredientes.
+                  </p>
+                )}
+              </div>
+            ),
+          },
+          {
+            id: "plan",
+            label: "Plan de comidas",
+            count: planItems.length,
+            content:
+              planItems.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {planItems.map((entry) => (
+                    <MealPlanEntryCard key={entry.id} workspaceId={id} entry={entry} />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<IconFood size={18} />}
+                  title="Sin comidas planeadas"
+                  description="Busca recetas con tus ingredientes y añádelas al plan."
+                />
+              ),
+          },
+          ...(hasSearchPanel
+            ? [
+                {
+                  id: "recipes",
+                  label: "Recetas",
+                  count: recipes.length,
+                  content: (
+                    <div className="grid gap-3">
+                      {searchError && (
+                        <p className="p-form-error" role="alert">
+                          {searchError}
+                        </p>
+                      )}
+                      {apiError && (
+                        <p className="p-form-error" role="alert">
+                          {apiError}
+                        </p>
+                      )}
+                      {unavailableDetails > 0 && (
+                        <p className="p-note warn" role="status">
+                          No se pudieron cargar los detalles de {unavailableDetails} receta(s).
+                        </p>
+                      )}
+                      {recipes.length > 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          {recipes.map((recipe) => (
+                            <RecipeResultCard
+                              key={recipe.id}
+                              workspaceId={id}
+                              recipe={recipe}
+                              month={safeMonth}
+                              defaultDate={defaultPlanDate}
+                              defaultMealType={meal}
+                              defaultServings={servings >= 1 && servings <= 20 ? servings : 4}
+                              canManage={canManage}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        !searchError &&
+                        !apiError && (
+                          <EmptyState
+                            icon={<IconSearch size={18} />}
+                            title="Sin resultados"
+                            description="Prueba con otro ingrediente o motor de recetas."
+                          />
+                        )
+                      )}
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   );
 }

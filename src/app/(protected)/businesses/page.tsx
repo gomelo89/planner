@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { isCurrentUserSuperadmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { IconArrowLeft, IconArrowUpRight, IconBriefcase, IconPlus } from "@/components/icons";
+import { EmptyState } from "@/components/form-controls";
+import { IconArrowUpRight, IconBriefcase, IconPlus } from "@/components/icons";
 
 export default function BusinessesPage() {
   return (
@@ -27,36 +28,32 @@ async function BusinessList() {
 
   return (
     <div>
-      <Link href="/" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver al resumen</span>
-      </Link>
-
       <header className="planner-page-header">
         <div>
           <p className="planner-eyebrow">Negocios</p>
           <h1>Emprendimientos</h1>
-          <p>Espacios separados con tareas, finanzas y capital propio.</p>
+          <p>Tareas, finanzas operativas y capital independiente.</p>
         </div>
         {isSuperadmin && (
           <Link href="/admin/businesses" className="basic-button basic-button-primary">
-            <IconPlus size={17} />
-            <span>Crear emprendimiento</span>
+            <IconPlus size={16} />
+            <span>Crear negocio</span>
           </Link>
         )}
       </header>
 
       {businesses.length === 0 ? (
-        <section className="planner-card border-dashed text-center">
-          <p className="font-semibold text-[#3f5246]">Todavía no tienes emprendimientos</p>
-          <p className="planner-empty mt-1">
-            {isSuperadmin
+        <EmptyState
+          icon={<IconBriefcase size={18} />}
+          title="Todavía no tienes emprendimientos"
+          description={
+            isSuperadmin
               ? "Crea un emprendimiento y asigna su administrador."
-              : "Cuando te asignen a un negocio, aparecerá aquí."}
-          </p>
-        </section>
+              : "Cuando te asignen a un negocio, aparecerá aquí."
+          }
+        />
       ) : (
-        <div className="workspace-quick-grid">
+        <div className="workspace-quick-grid three">
           {businesses.map((business) => (
             <Link
               key={business.id}
@@ -65,13 +62,13 @@ async function BusinessList() {
             >
               <div className="workspace-quick-card-top">
                 <span className="workspace-quick-badge">
-                  <IconBriefcase size={13} />
-                  Negocio · {business.default_currency}
+                  <IconBriefcase size={12} />
+                  {business.default_currency}
                 </span>
-                <IconArrowUpRight size={17} className="text-[#66756b]" />
+                <IconArrowUpRight size={15} style={{ color: "var(--muted)" }} />
               </div>
-              <strong className="mt-1 text-lg">{business.name}</strong>
-              <small>Tareas · Finanzas · Capital y utilidades</small>
+              <strong>{business.name}</strong>
+              <small>Tareas · Finanzas · Capital</small>
             </Link>
           ))}
         </div>

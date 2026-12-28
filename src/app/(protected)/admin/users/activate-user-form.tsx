@@ -1,10 +1,8 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
 
-import {
-  activateExistingUser,
-  type ActivateUserState,
-} from "./activate-actions";
+import { useToastActionState } from "@/components/toast-provider";
+import { FormActions, FormError } from "@/components/form-controls";
+import { activateExistingUser, type ActivateUserState } from "./activate-actions";
 
 const initialState: ActivateUserState = {
   status: "idle",
@@ -15,63 +13,38 @@ export function ActivateUserForm() {
   const [state, formAction, isPending] = useToastActionState(
     activateExistingUser,
     initialState,
+    { successTitle: "Cuenta activada" },
   );
 
   return (
-    <form action={formAction} className="mt-6 space-y-4">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Correo de la cuenta pendiente</span>
-        <input
-          autoComplete="email"
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          name="email"
-          required
-          type="email"
-        />
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Correo de la cuenta pendiente</span>
+        <input autoComplete="email" name="email" placeholder="persona@correo.com" required type="email" autoFocus />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Contraseña inicial</span>
-        <input
-          autoComplete="new-password"
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          minLength={12}
-          name="password"
-          required
-          type="password"
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Confirma la contraseña</span>
-        <input
-          autoComplete="new-password"
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          minLength={12}
-          name="passwordConfirmation"
-          required
-          type="password"
-        />
-      </label>
-      <p className="rounded-xl border border-[#e5dfc9] bg-[#fbf8ed] px-4 py-3 text-xs leading-5 text-[#705c2f]">
-        Esto confirma el correo sin verificar que el usuario lo controla. Úsalo solo
-        para una persona autorizada; comparte la contraseña por un canal seguro.
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Contraseña inicial</span>
+          <input autoComplete="new-password" minLength={12} name="password" placeholder="Mínimo 12 caracteres" required type="password" />
+        </label>
+        <label className="p-field">
+          <span>Confirmar contraseña</span>
+          <input
+            autoComplete="new-password"
+            minLength={12}
+            name="passwordConfirmation"
+            placeholder="Repite la contraseña"
+            required
+            type="password"
+          />
+        </label>
+      </div>
+      <p className="p-note warn">
+        Esto confirma el correo sin verificarlo. Úsalo solo para cuentas autorizadas y comparte
+        la contraseña por un canal seguro.
       </p>
-      {state.message && (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`text-sm ${
-            state.status === "error" ? "text-red-700" : "text-[#214b37]"
-          }`}
-        >
-          {state.message}
-        </p>
-      )}
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#24533d] disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Activando cuenta..." : "Activar sin enviar correo"}
-      </button>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Activar cuenta" pendingLabel="Activando..." />
     </form>
   );
 }

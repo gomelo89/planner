@@ -49,11 +49,18 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
       ? [{ id: workspace.id, name: workspace.name, kind: workspace.kind }]
       : [],
   );
-  const metadataName = user.user_metadata?.display_name;
+  const emailLocalPart = user.email?.split("@")[0]?.trim().toLocaleLowerCase();
+  const candidateNames = [
+    user.user_metadata?.display_name,
+    user.user_metadata?.full_name,
+    user.user_metadata?.name,
+    profileResult.data?.display_name,
+  ];
   const userName =
-    profileResult.data?.display_name?.trim() ||
-    (typeof metadataName === "string" ? metadataName.trim() : "") ||
-    user.email?.split("@")[0] ||
+    candidateNames
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => name.trim())
+      .find((name) => name.length > 0 && name.toLocaleLowerCase() !== emailLocalPart) ||
     "bienvenida";
 
   return (

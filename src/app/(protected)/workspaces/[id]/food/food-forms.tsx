@@ -1,9 +1,12 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
 
+import { useToastActionState } from "@/components/toast-provider";
+import { FormActions, FormError } from "@/components/form-controls";
+import { Modal } from "@/components/modal";
+import { IconCheck, IconFood, IconPlus, IconTrash } from "@/components/icons";
 import {
-  finalizeMonthlyPurchase,
   addShoppingListItem,
+  finalizeMonthlyPurchase,
   removeMealPlanEntry,
   removeShoppingListItem,
   saveMealPlanEntry,
@@ -17,23 +20,11 @@ const initialState: FoodActionState = {
   message: "",
 };
 
-const fieldClassName =
-  "mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]";
-
-function ActionMessage({ state }: { state: FoodActionState }) {
-  if (!state.message) {
-    return null;
-  }
-
-  return (
-    <p
-      role={state.status === "error" ? "alert" : "status"}
-      className={`text-sm ${state.status === "error" ? "text-red-700" : "text-[#214b37]"}`}
-    >
-      {state.message}
-    </p>
-  );
-}
+const mealLabels: Record<MealType, string> = {
+  breakfast: "Desayuno",
+  lunch: "Almuerzo",
+  dinner: "Cena",
+};
 
 export function AddShoppingItemForm({
   workspaceId,
@@ -43,52 +34,28 @@ export function AddShoppingItemForm({
   month: string;
 }) {
   const action = addShoppingListItem.bind(null, workspaceId, month);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Producto agregado",
+  });
 
   return (
-    <form action={formAction} className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_140px_auto] sm:items-end">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Producto</span>
-        <input
-          className={fieldClassName}
-          maxLength={100}
-          name="name"
-          placeholder="Arroz"
-          required
-        />
+    <form action={formAction} className="p-form">
+      <label className="p-field">
+        <span>Producto</span>
+        <input maxLength={100} name="name" placeholder="Ej. Arroz, pollo, leche..." required autoFocus />
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Cantidad</span>
-        <input
-          className={fieldClassName}
-          defaultValue="1"
-          min="0.01"
-          name="quantity"
-          required
-          step="0.01"
-          type="number"
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Unidad</span>
-        <input
-          className={fieldClassName}
-          defaultValue="unidad"
-          maxLength={24}
-          name="unit"
-          required
-        />
-      </label>
-      <button
-        className="rounded-xl bg-[#193f30] px-4 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-        disabled={isPending}
-        type="submit"
-      >
-        {isPending ? "Agregando..." : "Agregar"}
-      </button>
-      <div className="sm:col-span-4">
-        <ActionMessage state={state} />
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Cantidad</span>
+          <input defaultValue="1" min="0.01" name="quantity" required step="0.01" type="number" />
+        </label>
+        <label className="p-field">
+          <span>Unidad</span>
+          <input defaultValue="unidad" maxLength={24} name="unit" placeholder="kg, litro, unidad" required />
+        </label>
       </div>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Agregar producto" pendingLabel="Agregando..." />
     </form>
   );
 }
@@ -110,70 +77,68 @@ export function ShoppingListItemRow({
   const [purchaseState, purchaseFormAction, purchasePending] = useToastActionState(
     toggleAction,
     initialState,
+    { closeOnSuccess: false, successTitle: "Lista actualizada" },
   );
   const deleteAction = removeShoppingListItem.bind(null, workspaceId, item.id);
   const [deleteState, deleteFormAction, deletePending] = useToastActionState(
     deleteAction,
     initialState,
+    { closeOnSuccess: false, successTitle: "Producto quitado" },
   );
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <div>
+    <li className="p-list-row">
+      <div className="p-list-main">
         <p
-          className={`text-sm font-medium ${
-            item.is_purchased ? "text-[#758279] line-through" : "text-[#405247]"
-          }`}
+          className="p-list-title"
+          style={
+            item.is_purchased
+              ? { color: "var(--muted)", textDecoration: "line-through" }
+              : undefined
+          }
         >
           {item.name}
         </p>
-        <p className="mt-1 text-xs text-[#7a877e]">
+        <p className="p-list-meta">
           {new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 }).format(
             Number(item.quantity),
           )}{" "}
           {item.unit}
         </p>
+        {(purchaseState.status === "error" || deleteState.status === "error") && (
+          <div className="mt-1">
+            <FormError state={purchaseState} />
+            <FormError state={deleteState} />
+          </div>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <form action={purchaseFormAction}>
           <input name="isPurchased" type="hidden" value={String(!item.is_purchased)} />
           <button
-            className="rounded-lg border border-[#cbd9cb] px-3 py-2 text-xs font-semibold text-[#214b37] hover:bg-[#eff4ef] disabled:opacity-60"
+            className={`basic-button basic-button-sm ${item.is_purchased ? "" : "basic-button-primary"}`}
             disabled={purchasePending}
             type="submit"
           >
-            {purchasePending
-              ? "Guardando..."
-              : item.is_purchased
-                ? "Marcar pendiente"
-                : "Marcar comprado"}
+            <IconCheck size={13} />
+            <span>{purchasePending ? "..." : item.is_purchased ? "Pendiente" : "Comprado"}</span>
           </button>
         </form>
         <form action={deleteFormAction}>
           <button
-            className="rounded-lg px-3 py-2 text-xs font-medium text-[#8a5148] hover:bg-[#fbf1ef] disabled:opacity-60"
+            className="basic-button basic-button-sm basic-button-danger"
             disabled={deletePending}
             type="submit"
+            aria-label={`Quitar ${item.name}`}
+            title="Quitar"
           >
-            {deletePending ? "Quitando..." : "Quitar"}
+            <IconTrash size={13} />
           </button>
         </form>
       </div>
-      {(purchaseState.message || deleteState.message) && (
-        <div className="w-full space-y-1">
-          {purchaseState.message && <ActionMessage state={purchaseState} />}
-          {deleteState.message && <ActionMessage state={deleteState} />}
-        </div>
-      )}
     </li>
   );
 }
-
-const mealLabels: Record<MealType, string> = {
-  breakfast: "Desayuno",
-  lunch: "Almuerzo",
-  dinner: "Cena",
-};
 
 export function MealPlanForm({
   workspaceId,
@@ -195,18 +160,19 @@ export function MealPlanForm({
   const action = saveMealPlanEntry.bind(null, workspaceId, recipeId, month);
   const [year, monthNumber] = month.split("-").map(Number);
   const lastDay = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Agregada al plan",
+  });
 
   return (
-    <form action={formAction} className="mt-4 border-t border-[#edf0ec] pt-4">
+    <form action={formAction} className="p-form">
       {recipe?.provider === "gemini" && (
         <input name="generatedRecipe" type="hidden" value={JSON.stringify(recipe)} />
       )}
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_110px_auto] sm:items-end">
-        <label className="block">
-          <span className="text-xs font-medium text-[#68776d]">Fecha</span>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Fecha</span>
           <input
-            className={fieldClassName}
             defaultValue={defaultDate}
             max={lastDay}
             min={`${month}-01`}
@@ -215,9 +181,9 @@ export function MealPlanForm({
             type="date"
           />
         </label>
-        <label className="block">
-          <span className="text-xs font-medium text-[#68776d]">Comida</span>
-          <select className={fieldClassName} defaultValue={defaultMealType} name="mealType">
+        <label className="p-field">
+          <span>Comida</span>
+          <select defaultValue={defaultMealType} name="mealType">
             {Object.entries(mealLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
@@ -225,30 +191,116 @@ export function MealPlanForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="text-xs font-medium text-[#68776d]">Porciones</span>
-          <input
-            className={fieldClassName}
-            defaultValue={defaultServings}
-            max="20"
-            min="1"
-            name="servings"
-            required
-            type="number"
-          />
-        </label>
-        <button
-          className="rounded-xl bg-[#193f30] px-4 py-3 text-sm font-semibold text-white hover:bg-[#24533d] disabled:opacity-60"
-          disabled={isPending}
-          type="submit"
-        >
-          {isPending ? "Agregando..." : "Agregar al plan"}
-        </button>
       </div>
-      <div className="mt-3">
-        <ActionMessage state={state} />
-      </div>
+      <label className="p-field">
+        <span>Porciones</span>
+        <input defaultValue={defaultServings} max="20" min="1" name="servings" required type="number" />
+      </label>
+      <FormError state={state} />
+      <FormActions isPending={isPending} submitLabel="Agregar al plan" pendingLabel="Agregando..." />
     </form>
+  );
+}
+
+export function RecipeResultCard({
+  workspaceId,
+  recipe,
+  month,
+  defaultDate,
+  defaultMealType,
+  defaultServings,
+  canManage,
+}: {
+  workspaceId: string;
+  recipe: MealDbRecipe;
+  month: string;
+  defaultDate: string;
+  defaultMealType: MealType | null;
+  defaultServings: number;
+  canManage: boolean;
+}) {
+  const title = recipe.nameEs || recipe.name;
+
+  return (
+    <article className="recipe-card" lang="es">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3>{title}</h3>
+          {(recipe.areaEs || recipe.area) && (
+            <p className="recipe-card-meta">Origen: {recipe.areaEs || recipe.area}</p>
+          )}
+        </div>
+        <span className="planner-pill neutral">
+          {recipe.provider === "gemini" ? "Gemini" : "TheMealDB"}
+        </span>
+      </div>
+
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <Modal
+          buttonLabel="Ver receta"
+          title={title}
+          subtitle={recipe.areaEs || recipe.area ? `Origen: ${recipe.areaEs || recipe.area}` : undefined}
+          buttonClassName="basic-button basic-button-sm"
+          icon={<IconFood size={13} />}
+          size="lg"
+        >
+          <div className="space-y-4" lang="es">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                Ingredientes
+              </h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ color: "var(--text-secondary)" }}>
+                {recipe.ingredients.map((ingredient, index) => (
+                  <li key={`${ingredient.name}-${index}`}>
+                    {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {recipe.instructions && (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                  Preparación
+                </h3>
+                <p className="mt-2 whitespace-pre-line text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
+                  {recipe.instructions}
+                </p>
+              </div>
+            )}
+            <a
+              className="inline-flex text-xs font-semibold hover:underline"
+              style={{ color: "var(--primary)" }}
+              href={recipe.sourceUrl}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {recipe.provider === "gemini" ? "Acerca de Gemini ↗" : "Ver fuente original ↗"}
+            </a>
+          </div>
+        </Modal>
+
+        {canManage && defaultMealType && (
+          <Modal
+            buttonLabel="Planear"
+            title={`Planear: ${title}`}
+            subtitle="Elige fecha, comida y porciones."
+            buttonClassName="basic-button basic-button-sm basic-button-primary"
+            icon={<IconPlus size={13} />}
+            size="sm"
+          >
+            <MealPlanForm
+              workspaceId={workspaceId}
+              recipeId={recipe.id}
+              recipe={recipe}
+              month={month}
+              defaultDate={defaultDate}
+              defaultMealType={defaultMealType}
+              defaultServings={defaultServings}
+            />
+          </Modal>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -266,38 +318,27 @@ export function FinalizePurchaseForm({
   currency: string;
 }) {
   const action = finalizeMonthlyPurchase.bind(null, workspaceId, month);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    successTitle: "Compra registrada",
+  });
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Total pagado ({currency})</span>
-          <input
-            className={fieldClassName}
-            min="0.01"
-            name="amount"
-            required
-            step="0.01"
-            type="number"
-          />
+    <form action={formAction} className="p-form">
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Total pagado ({currency})</span>
+          <input min="0.01" name="amount" placeholder="0.00" required step="0.01" type="number" autoFocus />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Fecha de compra</span>
-          <input
-            className={fieldClassName}
-            defaultValue={today}
-            name="occurredOn"
-            required
-            type="date"
-          />
+        <label className="p-field">
+          <span>Fecha</span>
+          <input defaultValue={today} name="occurredOn" required type="date" />
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Responsable del gasto</span>
-          <select className={fieldClassName} name="responsibleMembershipId" required>
-            <option value="">Selecciona una persona</option>
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Responsable</span>
+          <select name="responsibleMembershipId" required>
+            <option value="">Selecciona persona</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.label}
@@ -305,10 +346,10 @@ export function FinalizePurchaseForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Quién pagó</span>
-          <select className={fieldClassName} name="paidByMembershipId" required>
-            <option value="">Selecciona una persona</option>
+        <label className="p-field">
+          <span>Quién pagó</span>
+          <select name="paidByMembershipId" required>
+            <option value="">Selecciona persona</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.label}
@@ -317,23 +358,17 @@ export function FinalizePurchaseForm({
           </select>
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Nota (opcional)</span>
-        <input
-          className={fieldClassName}
-          maxLength={500}
-          name="note"
-          placeholder="Compra mensual de mercado"
-        />
+      <label className="p-field">
+        <span>Nota (opcional)</span>
+        <input maxLength={500} name="note" placeholder="Compra mensual de mercado" />
       </label>
-      <ActionMessage state={state} />
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
-        disabled={isPending || members.length === 0}
-        type="submit"
-      >
-        {isPending ? "Registrando..." : "Finalizar compra y registrar gasto"}
-      </button>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Registrar gasto"
+        pendingLabel="Registrando..."
+        disabled={members.length === 0}
+      />
     </form>
   );
 }
@@ -356,59 +391,84 @@ export function MealPlanEntryCard({
   };
 }) {
   const action = removeMealPlanEntry.bind(null, workspaceId, entry.id);
-  const [state, formAction, isPending] = useToastActionState(action, initialState);
+  const [state, formAction, isPending] = useToastActionState(action, initialState, {
+    closeOnSuccess: false,
+    successTitle: "Eliminada del plan",
+  });
   const dateLabel = new Intl.DateTimeFormat("es-CO", {
-    dateStyle: "long",
+    dateStyle: "medium",
     timeZone: "UTC",
   }).format(new Date(`${entry.planned_on}T00:00:00.000Z`));
 
   return (
-    <article className="rounded-xl border border-[#edf0ec] p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-[#758279]">
-            {dateLabel} · {mealLabels[entry.meal_type]} · {entry.servings} porciones
+    <article className="recipe-card">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="recipe-card-meta">
+            {dateLabel} · {mealLabels[entry.meal_type]} · {entry.servings} porc.
           </p>
-          <h3 className="mt-1 font-semibold text-[#304539]">{entry.recipe_name}</h3>
-          <a
-            className="mt-2 inline-flex text-sm font-medium text-[#477052] hover:underline"
-            href={entry.recipe_url}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            {entry.recipe_provider === "gemini" ? "Acerca de Gemini ↗" : "Ver receta original ↗"}
-          </a>
+          <h3 className="mt-0.5">{entry.recipe_name}</h3>
         </div>
+        <span className="planner-pill neutral">
+          {entry.recipe_provider === "gemini" ? "Gemini" : "TheMealDB"}
+        </span>
+      </div>
+      <div className="mt-1 flex items-center gap-2">
+        <Modal
+          buttonLabel="Ver receta"
+          title={entry.recipe_name}
+          subtitle={`${dateLabel} · ${mealLabels[entry.meal_type]}`}
+          buttonClassName="basic-button basic-button-sm"
+          icon={<IconFood size={13} />}
+          size="lg"
+        >
+          <div className="space-y-4" lang="es">
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                Ingredientes
+              </h3>
+              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" style={{ color: "var(--text-secondary)" }}>
+                {entry.ingredients.map((ingredient, index) => (
+                  <li key={`${ingredient.name}-${index}`}>
+                    {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {entry.instructions && (
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--muted)" }}>
+                  Preparación
+                </h3>
+                <p className="mt-2 whitespace-pre-line text-sm leading-6" style={{ color: "var(--text-secondary)" }}>
+                  {entry.instructions}
+                </p>
+              </div>
+            )}
+            <a
+              className="inline-flex text-xs font-semibold hover:underline"
+              style={{ color: "var(--primary)" }}
+              href={entry.recipe_url}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              {entry.recipe_provider === "gemini" ? "Acerca de Gemini ↗" : "Ver receta original ↗"}
+            </a>
+          </div>
+        </Modal>
         <form action={formAction}>
           <button
-            className="rounded-lg px-3 py-2 text-xs font-medium text-[#8a5148] hover:bg-[#fbf1ef] disabled:opacity-60"
+            className="basic-button basic-button-sm basic-button-danger"
             disabled={isPending}
             type="submit"
+            aria-label={`Quitar ${entry.recipe_name}`}
           >
-            {isPending ? "Quitando..." : "Quitar del plan"}
+            <IconTrash size={13} />
+            <span>{isPending ? "..." : "Quitar"}</span>
           </button>
         </form>
       </div>
-      <details className="mt-3" lang="es">
-        <summary className="cursor-pointer text-sm font-medium text-[#405247]">
-          Ver ingredientes e instrucciones
-        </summary>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#68776d]">
-          {entry.ingredients.map((ingredient, index) => (
-            <li key={`${ingredient.name}-${index}`}>
-              {[ingredient.measure, ingredient.name].filter(Boolean).join(" ")}
-            </li>
-          ))}
-        </ul>
-        {entry.instructions && (
-          <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[#68776d]">
-            {entry.instructions}
-          </p>
-        )}
-      </details>
-      <div className="mt-2">
-        <ActionMessage state={state} />
-      </div>
+      <FormError state={state} />
     </article>
   );
 }

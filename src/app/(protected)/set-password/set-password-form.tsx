@@ -3,11 +3,16 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useToast } from "@/components/toast-provider";
+import { FormError } from "@/components/form-controls";
+import { IconEye, IconEyeOff } from "@/components/icons";
 
 export function SetPasswordForm() {
   const router = useRouter();
+  const pushToast = useToast();
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -31,52 +36,59 @@ export function SetPasswordForm() {
 
     if (error) {
       setMessage(error.message);
+      pushToast?.("Error", error.message, "error");
       return;
     }
 
+    pushToast?.("Contraseña guardada", "Ya puedes usar tu cuenta con normalidad.", "success");
     router.replace("/");
     router.refresh();
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Nueva contraseña</span>
-        <input
-          autoComplete="new-password"
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
-          disabled={isSubmitting}
-          minLength={8}
-          onChange={(event) => setPassword(event.target.value)}
-          required
-          type="password"
-          value={password}
-        />
+    <form onSubmit={handleSubmit} className="p-form">
+      <label className="p-field">
+        <span>Nueva contraseña</span>
+        <div className="password-field-wrap">
+          <input
+            autoComplete="new-password"
+            disabled={isSubmitting}
+            minLength={8}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Mínimo 8 caracteres"
+            required
+            type={showPassword ? "text" : "password"}
+            value={password}
+          />
+          <button
+            type="button"
+            className="password-toggle-btn"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
+          >
+            {showPassword ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+          </button>
+        </div>
       </label>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Confirma la contraseña</span>
+      <label className="p-field">
+        <span>Confirmar contraseña</span>
         <input
           autoComplete="new-password"
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm outline-none transition focus:border-[#568463] focus:ring-4 focus:ring-[#eaf1eb]"
           disabled={isSubmitting}
           onChange={(event) => setConfirmation(event.target.value)}
+          placeholder="Repite la contraseña"
           required
-          type="password"
+          type={showPassword ? "text" : "password"}
           value={confirmation}
         />
       </label>
-      {message && (
-        <p role="alert" className="text-sm text-red-700">
-          {message}
-        </p>
-      )}
-      <button
-        className="w-full rounded-xl bg-[#193f30] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#24533d] disabled:cursor-not-allowed disabled:opacity-60"
-        disabled={isSubmitting}
-        type="submit"
-      >
-        {isSubmitting ? "Guardando..." : "Guardar contraseña"}
-      </button>
+      <FormError state={{ status: message ? "error" : "idle", message }} />
+      <div className="p-form-actions">
+        <button className="p-submit w-full" disabled={isSubmitting} type="submit">
+          {isSubmitting && <span className="p-spinner" aria-hidden="true" />}
+          <span>{isSubmitting ? "Guardando..." : "Guardar contraseña"}</span>
+        </button>
+      </div>
     </form>
   );
 }

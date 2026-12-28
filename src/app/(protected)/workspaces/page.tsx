@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isCurrentUserSuperadmin } from "@/lib/auth";
-import { IconArrowLeft, IconArrowUpRight, IconHouseholds, IconPlus } from "@/components/icons";
+import { EmptyState } from "@/components/form-controls";
+import { IconArrowUpRight, IconHouseholds, IconPlus } from "@/components/icons";
 
 export default function WorkspacesPage() {
   return (
@@ -27,36 +28,32 @@ async function WorkspaceList() {
 
   return (
     <div>
-      <Link href="/" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver al resumen</span>
-      </Link>
-
       <header className="planner-page-header">
         <div>
           <p className="planner-eyebrow">Espacios compartidos</p>
           <h1>Hogares</h1>
-          <p>Presupuestos, tareas compartidas y alimentación de cada hogar.</p>
+          <p>Presupuestos, tareas compartidas y alimentación.</p>
         </div>
         {isSuperadmin && (
           <Link href="/admin/households" className="basic-button basic-button-primary">
-            <IconPlus size={17} />
+            <IconPlus size={16} />
             <span>Crear hogar</span>
           </Link>
         )}
       </header>
 
       {workspaces.length === 0 ? (
-        <section className="planner-card border-dashed text-center">
-          <p className="font-semibold text-[#3f5246]">Todavía no tienes hogares</p>
-          <p className="planner-empty mt-1">
-            {isSuperadmin
+        <EmptyState
+          icon={<IconHouseholds size={18} />}
+          title="Todavía no tienes hogares"
+          description={
+            isSuperadmin
               ? "Crea un hogar para asignarle su administrador."
-              : "Cuando te asignen a un hogar, aparecerá aquí."}
-          </p>
-        </section>
+              : "Cuando te asignen a un hogar, aparecerá aquí."
+          }
+        />
       ) : (
-        <div className="workspace-quick-grid">
+        <div className="workspace-quick-grid three">
           {workspaces.map((workspace) => (
             <Link
               key={workspace.id}
@@ -65,13 +62,13 @@ async function WorkspaceList() {
             >
               <div className="workspace-quick-card-top">
                 <span className="workspace-quick-badge">
-                  <IconHouseholds size={13} />
-                  Hogar · {workspace.default_currency}
+                  <IconHouseholds size={12} />
+                  {workspace.default_currency}
                 </span>
-                <IconArrowUpRight size={17} className="text-[#66756b]" />
+                <IconArrowUpRight size={15} style={{ color: "var(--muted)" }} />
               </div>
-              <strong className="mt-1 text-lg">{workspace.name}</strong>
-              <small>Tareas · Presupuestos · Mercado y recetas</small>
+              <strong>{workspace.name}</strong>
+              <small>Tareas · Presupuestos · Mercado</small>
             </Link>
           ))}
         </div>

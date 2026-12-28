@@ -4,12 +4,14 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PersonalTaskCard, PersonalTaskCreateForm } from "./task-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { TaskDistributionBar } from "@/components/charts";
-import { IconArrowLeft, IconPlus } from "@/components/icons";
+import { IconCheck, IconPlus, IconTasks } from "@/components/icons";
 
 export default function PersonalTasksPage() {
   return (
-    <Suspense fallback={<div className="planner-loading">Cargando tus tareas...</div>}>
+    <Suspense fallback={<div className="planner-loading">Cargando tareas...</div>}>
       <PersonalTasks />
     </Suspense>
   );
@@ -55,16 +57,26 @@ async function PersonalTasks() {
     (task) => task.due_at === null || task.due_at.slice(0, 10) > today,
   );
 
+  const renderGrid = (items: typeof personalTasks, emptyTitle: string, emptyDesc: string) =>
+    items.length > 0 ? (
+      <div className="grid gap-2.5 md:grid-cols-2">
+        {items.map((task) => (
+          <PersonalTaskCard key={task.id} task={task} />
+        ))}
+      </div>
+    ) : (
+      <EmptyState
+        icon={<IconCheck size={18} />}
+        title={emptyTitle}
+        description={emptyDesc}
+      />
+    );
+
   return (
     <div>
-      <Link href="/" className="planner-back-link">
-        <IconArrowLeft size={15} />
-        <span>Volver al resumen</span>
-      </Link>
-
       <header className="planner-page-header">
         <div>
-          <p className="planner-eyebrow">Espacio personal</p>
+          <p className="planner-eyebrow">Personal</p>
           <h1>Mis tareas</h1>
           <p>Pendientes privados con prioridad y fechas límite.</p>
         </div>
@@ -73,20 +85,14 @@ async function PersonalTasks() {
           title="Nueva tarea personal"
           subtitle="Solo visible en tu cuenta."
           buttonClassName="basic-button basic-button-primary"
-          icon={<IconPlus size={17} />}
+          icon={<IconPlus size={16} />}
+          size="sm"
         >
           <PersonalTaskCreateForm />
         </Modal>
       </header>
 
-      <section className="planner-card mb-4">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Progreso</p>
-            <h2>Panorama de pendientes</h2>
-          </div>
-          <span className="planner-pill neutral">{personalTasks.length} total</span>
-        </div>
+      <section className="planner-card mb-5">
         <TaskDistributionBar
           overdue={overdueTasks.length}
           today={todayTasks.length}
@@ -95,43 +101,72 @@ async function PersonalTasks() {
         />
       </section>
 
-      {[
-        { title: "Vencidas", items: overdueTasks, tone: "danger" },
-        { title: "Hoy", items: todayTasks, tone: "warn" },
-        { title: "Próximas y sin fecha", items: upcomingTasks, tone: "neutral" },
-      ].map((group) => (
-        <section key={group.title} className="planner-card mb-4">
-          <div className="planner-card-header">
-            <h2>{group.title}</h2>
-            <span className={`planner-pill ${group.items.length > 0 ? group.tone : "neutral"}`}>
-              {group.items.length}
-            </span>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {group.items.map((task) => (
-              <PersonalTaskCard key={task.id} task={task} />
-            ))}
-            {group.items.length === 0 && (
-              <p className="planner-empty md:col-span-2">Sin tareas en esta sección.</p>
-            )}
-          </div>
-        </section>
-      ))}
+      <ViewTabs
+        ariaLabel="Filtrar tareas personales"
+        defaultTab={overdueTasks.length > 0 ? "overdue" : "open"}
+        tabs={[
+          {
+            id: "open",
+            label: "Activas",
+            count: openTasks.length,
+            content: renderGrid(
+              openTasks,
+              "Todo al día",
+              "No tienes tareas pendientes en este momento.",
+            ),
+          },
+          {
+            id: "overdue",
+            label: "Vencidas",
+            count: overdueTasks.length,
+            countTone: "danger",
+            content: renderGrid(
+              overdueTasks,
+              "Sin vencidas",
+              "Excelente, vas al día con tus fechas límite.",
+            ),
+          },
+          {
+            id: "today",
+            label: "Hoy",
+            count: todayTasks.length,
+            content: renderGrid(
+              todayTasks,
+              "Nada para hoy",
+              "No hay tareas programadas para la fecha de hoy.",
+            ),
+          },
+          {
+            id: "upcoming",
+            label: "Próximas",
+            count: upcomingTasks.length,
+            content: renderGrid(
+              upcomingTasks,
+              "Sin próximas tareas",
+              "Crea una nueva tarea para planear lo que viene.",
+            ),
+          },
+          {
+            id: "closed",
+            label: "Cerradas",
+            count: closedTasks.length,
+            content: renderGrid(
+              closedTasks,
+              "Sin tareas cerradas",
+              "Las tareas completadas o canceladas aparecerán aquí.",
+            ),
+          },
+        ]}
+      />
 
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <h2>Completadas y canceladas</h2>
-          <span className="planner-pill neutral">{closedTasks.length}</span>
+      {personalTasks.length === 0 && (
+        <div className="mt-4">
+          <Link href="/" className="planner-back-link">
+            <IconTasks size={14} />
+            <span>Volver al resumen</span>
+          </Link>
         </div>
-        <div className="grid gap-3 md:grid-cols-2">
-          {closedTasks.map((task) => (
-            <PersonalTaskCard key={task.id} task={task} />
-          ))}
-          {closedTasks.length === 0 && (
-            <p className="planner-empty md:col-span-2">Aún no tienes tareas cerradas.</p>
-          )}
-        </div>
-      </section>
+      )}
     </div>
   );
 }

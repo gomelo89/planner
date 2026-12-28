@@ -6,11 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { MemberForm } from "../member-form";
 import { MembershipAccessForm } from "./membership-access-form";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import {
   IconArrowLeft,
   IconArrowUpRight,
   IconChart,
   IconFood,
+  IconSliders,
   IconTasks,
   IconUsers,
 } from "@/components/icons";
@@ -94,7 +97,7 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
   return (
     <div>
       <Link href="/workspaces" className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a hogares</span>
       </Link>
 
@@ -102,141 +105,162 @@ async function WorkspaceDetails({ params }: WorkspacePageProps) {
         <div>
           <p className="planner-eyebrow">Hogar · {workspace.default_currency}</p>
           <h1>{workspace.name}</h1>
-          <p>Gestiona tareas, presupuestos, alimentación y miembros del hogar.</p>
         </div>
         {canManageMembers && (
           <Modal
             buttonLabel="Agregar miembro"
-            title={`Agregar miembro a ${workspace.name}`}
+            title={`Agregar miembro`}
+            subtitle={`Invita o activa una persona en ${workspace.name}.`}
             buttonClassName="basic-button basic-button-primary"
-            icon={<IconUsers size={17} />}
+            icon={<IconUsers size={15} />}
           >
             <MemberForm workspaceId={id} allowAdminRole={isSuperadmin} />
           </Modal>
         )}
       </header>
 
-      <section className="workspace-quick-grid mb-4" aria-label="Módulos del hogar">
+      <section className="workspace-quick-grid three mb-5" aria-label="Módulos del hogar">
         <Link href={`/workspaces/${id}/tasks`} className="workspace-quick-card household">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconTasks size={13} />
+              <IconTasks size={12} />
               Tareas
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Tareas compartidas</strong>
-          <small>Asigna pendientes, prioridades y fechas límite.</small>
+          <small>Pendientes, responsables y fechas.</small>
         </Link>
 
         <Link href={`/workspaces/${id}/budgets`} className="workspace-quick-card household">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconChart size={13} />
+              <IconChart size={12} />
               Finanzas
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Presupuestos y gastos</strong>
-          <small>Gráficos por categoría, ritmo esperado y responsables.</small>
+          <small>Avance mensual y categorías.</small>
         </Link>
 
         <Link href={`/workspaces/${id}/food`} className="workspace-quick-card household">
           <div className="workspace-quick-card-top">
             <span className="workspace-quick-badge">
-              <IconFood size={13} />
+              <IconFood size={12} />
               Alimentación
             </span>
-            <IconArrowUpRight size={16} className="text-[#66756b]" />
+            <IconArrowUpRight size={14} style={{ color: "var(--muted)" }} />
           </div>
           <strong>Mercado y recetas</strong>
-          <small>Lista mensual, recetas y plan de comidas.</small>
+          <small>Lista mensual y plan de comidas.</small>
         </Link>
       </section>
 
-      <section className="planner-card mb-4">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Actividad compartida</p>
-            <h2>Reciente en el hogar</h2>
-          </div>
-          <span className="planner-pill neutral">{activityResult.data.length}</span>
-        </div>
-        {activityResult.data.length > 0 ? (
-          <ol className="household-activity-list">
-            {activityResult.data.map((activity) => (
-              <li key={activity.id}>
-                <Link
-                  href={activity.entity_type === "task" ? `/workspaces/${id}/tasks` : `/workspaces/${id}/budgets`}
-                  className="household-activity-item"
-                >
-                  <span className="household-activity-type">
-                    {activity.entity_type === "task" ? "Tarea" : "Movimiento"}
-                  </span>
-                  <span className="household-activity-copy">
-                    <strong>{activity.actor_name}</strong>
-                    <span>{activity.summary}</span>
-                  </span>
-                  <time dateTime={activity.created_at}>
-                    {new Intl.DateTimeFormat("es-CO", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                      timeZone: "America/Bogota",
-                    }).format(new Date(activity.created_at))}
-                  </time>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="planner-empty">Todavía no hay actividad reciente que puedas consultar.</p>
-        )}
-      </section>
-
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Equipo</p>
-            <h2>Miembros y roles</h2>
-          </div>
-          <span className="planner-pill neutral">{memberships.length}</span>
-        </div>
-        {isSuperadmin && (
-          <p className="mb-2 text-xs leading-5 text-[#68776d]">
-            El rol Administrador concede los permisos de gestión del hogar. Desde aquí
-            puedes cambiar el rol y activar o suspender el acceso de cada miembro.
-          </p>
-        )}
-        <div className="divide-y divide-[#ecf0ea]">
-          {memberships.map((membership) => (
-            <div
-              key={membership.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-3"
-            >
-              <p className="text-sm font-semibold text-[#1b2b21]">
-                {profileById.get(membership.user_id) || "Cuenta invitada"}
-              </p>
-              <div className="flex items-center gap-2">
-                <span className="planner-pill">
-                  {roleById.get(membership.role_id) || "Rol"}
-                </span>
-                <span className="planner-pill neutral">{membership.status}</span>
-                {isSuperadmin && (
-                  <MembershipAccessForm
-                    workspaceId={id}
-                    membershipId={membership.id}
-                    roleCode={rolesResult.data.find((role) => role.id === membership.role_id)?.code || "member"}
-                    status={membership.status}
-                  />
-                )}
-              </div>
-            </div>
-          ))}
-          {memberships.length === 0 && (
-            <p className="planner-empty py-4">Este hogar aún no tiene miembros.</p>
-          )}
-        </div>
-      </section>
+      <ViewTabs
+        ariaLabel="Secciones del hogar"
+        tabs={[
+          {
+            id: "activity",
+            label: "Actividad",
+            count: activityResult.data.length,
+            content:
+              activityResult.data.length > 0 ? (
+                <section className="planner-card planner-card-flush">
+                  <ol className="household-activity-list">
+                    {activityResult.data.map((activity) => (
+                      <li key={activity.id}>
+                        <Link
+                          href={
+                            activity.entity_type === "task"
+                              ? `/workspaces/${id}/tasks`
+                              : `/workspaces/${id}/budgets`
+                          }
+                          className="household-activity-item"
+                        >
+                          <span className="household-activity-type">
+                            {activity.entity_type === "task" ? "Tarea" : "Movimiento"}
+                          </span>
+                          <span className="household-activity-copy">
+                            <strong>{activity.actor_name}</strong>
+                            <span>{activity.summary}</span>
+                          </span>
+                          <time dateTime={activity.created_at}>
+                            {new Intl.DateTimeFormat("es-CO", {
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                              timeZone: "America/Bogota",
+                            }).format(new Date(activity.created_at))}
+                          </time>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ) : (
+                <EmptyState
+                  title="Sin actividad reciente"
+                  description="Los cambios en tareas y gastos aparecerán aquí."
+                />
+              ),
+          },
+          {
+            id: "members",
+            label: "Miembros",
+            count: memberships.length,
+            content:
+              memberships.length > 0 ? (
+                <section className="planner-card planner-card-flush">
+                  <div className="p-list">
+                    {memberships.map((membership) => {
+                      const displayName =
+                        profileById.get(membership.user_id) || "Cuenta invitada";
+                      const roleCode =
+                        rolesResult.data.find((role) => role.id === membership.role_id)?.code ||
+                        "member";
+                      return (
+                        <div key={membership.id} className="p-list-row">
+                          <div className="p-list-main">
+                            <p className="p-list-title">{displayName}</p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              <span className="planner-pill">
+                                {roleById.get(membership.role_id) || "Rol"}
+                              </span>
+                              <span className="planner-pill neutral">{membership.status}</span>
+                            </div>
+                          </div>
+                          {isSuperadmin && (
+                            <Modal
+                              buttonLabel="Gestionar"
+                              title={`Acceso de ${displayName}`}
+                              subtitle="Actualiza el rol o estado de esta membresía."
+                              buttonClassName="basic-button basic-button-sm"
+                              icon={<IconSliders size={13} />}
+                              size="sm"
+                            >
+                              <MembershipAccessForm
+                                workspaceId={id}
+                                membershipId={membership.id}
+                                roleCode={roleCode}
+                                status={membership.status}
+                              />
+                            </Modal>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                <EmptyState
+                  icon={<IconUsers size={18} />}
+                  title="Sin miembros"
+                  description="Este hogar aún no tiene personas asignadas."
+                />
+              ),
+          },
+        ]}
+      />
     </div>
   );
 }

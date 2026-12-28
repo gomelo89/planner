@@ -33,15 +33,15 @@ export function LogoutButton({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={handleLogout}
         disabled={pending}
-        className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#5b6a60] transition hover:bg-[#eaf2ec] hover:text-[#193f30] disabled:opacity-60 ${
-          compact ? "border border-[#dfe6dc] bg-white" : ""
-        }`}
+        className="logout-btn"
+        aria-label="Cerrar sesión"
+        title="Cerrar sesión"
       >
-        <IconLogout size={17} />
-        <span>{pending ? "Saliendo..." : "Cerrar sesión"}</span>
+        <IconLogout size={16} />
+        {!compact && <span>{pending ? "Saliendo..." : "Cerrar sesión"}</span>}
       </button>
       {errorMessage && (
-        <p role="alert" className="mt-1 max-w-48 text-xs text-red-700">
+        <p role="alert" className="p-hint" style={{ color: "var(--danger)" }}>
           {errorMessage}
         </p>
       )}

@@ -1,6 +1,7 @@
 "use client";
-import { useToastActionState } from "@/components/toast-provider";
 
+import { useToastActionState } from "@/components/toast-provider";
+import { FormActions, FormError } from "@/components/form-controls";
 import { investInBusiness, type CapitalActionState } from "./actions";
 
 const initialState: CapitalActionState = { status: "idle", message: "" };
@@ -14,19 +15,17 @@ export function InvestmentForm({
   businesses: { id: string; name: string; currency: string }[];
   today: string;
 }) {
-  const [state, formAction, isPending] = useToastActionState(investInBusiness, initialState);
+  const [state, formAction, isPending] = useToastActionState(investInBusiness, initialState, {
+    successTitle: "Aporte registrado",
+  });
 
   return (
-    <form action={formAction} className="mt-5 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Emprendimiento</span>
-          <select
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-            name="businessId"
-            required
-          >
-            <option value="">Selecciona un emprendimiento</option>
+    <form action={formAction} className="p-form">
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Emprendimiento</span>
+          <select name="businessId" required disabled={businesses.length === 0}>
+            <option value="">Selecciona negocio</option>
             {businesses.map((business) => (
               <option key={business.id} value={business.id}>
                 {business.name} · {business.currency}
@@ -34,14 +33,10 @@ export function InvestmentForm({
             ))}
           </select>
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Billetera origen</span>
-          <select
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-            name="walletId"
-            required
-          >
-            <option value="">Selecciona una billetera</option>
+        <label className="p-field">
+          <span>Billetera origen</span>
+          <select name="walletId" required disabled={wallets.length === 0}>
+            <option value="">Selecciona billetera</option>
             {wallets.map((wallet) => (
               <option key={wallet.id} value={wallet.id}>
                 {wallet.name} · {wallet.currency}
@@ -50,53 +45,27 @@ export function InvestmentForm({
           </select>
         </label>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Monto</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-            min="0.01"
-            name="amount"
-            required
-            step="0.01"
-            type="number"
-          />
+      <div className="p-field-row">
+        <label className="p-field">
+          <span>Monto</span>
+          <input min="0.01" name="amount" placeholder="0.00" required step="0.01" type="number" />
         </label>
-        <label className="block">
-          <span className="text-sm font-medium text-[#405247]">Fecha</span>
-          <input
-            className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-            defaultValue={today}
-            name="occurredOn"
-            required
-            type="date"
-          />
+        <label className="p-field">
+          <span>Fecha</span>
+          <input defaultValue={today} name="occurredOn" required type="date" />
         </label>
       </div>
-      <label className="block">
-        <span className="text-sm font-medium text-[#405247]">Descripción (opcional)</span>
-        <input
-          className="mt-2 w-full rounded-xl border border-[#dce4da] bg-[#fcfdfb] px-3.5 py-3 text-sm"
-          maxLength={500}
-          name="note"
-          placeholder="Aporte inicial, compra de equipo..."
-        />
+      <label className="p-field">
+        <span>Descripción (opcional)</span>
+        <input maxLength={500} name="note" placeholder="Aporte inicial, equipo..." />
       </label>
-      {state.message && (
-        <p
-          role={state.status === "error" ? "alert" : "status"}
-          className={`text-sm ${state.status === "error" ? "text-red-700" : "text-[#214b37]"}`}
-        >
-          {state.message}
-        </p>
-      )}
-      <button
-        className="rounded-xl bg-[#193f30] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
-        disabled={isPending || wallets.length === 0 || businesses.length === 0}
-        type="submit"
-      >
-        {isPending ? "Registrando..." : "Invertir capital"}
-      </button>
+      <FormError state={state} />
+      <FormActions
+        isPending={isPending}
+        submitLabel="Invertir capital"
+        pendingLabel="Registrando..."
+        disabled={wallets.length === 0 || businesses.length === 0}
+      />
     </form>
   );
 }

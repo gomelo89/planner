@@ -8,6 +8,8 @@ import {
   BusinessTransactionForm,
 } from "./finance-forms";
 import { Modal } from "@/components/modal";
+import { ViewTabs } from "@/components/view-tabs";
+import { EmptyState } from "@/components/form-controls";
 import { DonutChart, ProgressMeter } from "@/components/charts";
 import {
   IconArrowLeft,
@@ -141,54 +143,57 @@ async function BusinessFinance({ params, searchParams }: BusinessFinanceProps) {
   return (
     <div>
       <Link href={`/businesses/${id}`} className="planner-back-link">
-        <IconArrowLeft size={15} />
+        <IconArrowLeft size={14} />
         <span>Volver a {business.name}</span>
       </Link>
 
       <header className="planner-page-header">
         <div>
           <p className="planner-eyebrow">
-            Finanzas · {business.default_currency} · {capitalizedMonth}
+            {business.default_currency} · {capitalizedMonth}
           </p>
           <h1>{business.name}</h1>
         </div>
-        <form action={`/businesses/${id}/finance`} method="get" className="planner-month-form">
-          <input
-            aria-label="Seleccionar mes"
-            defaultValue={month}
-            name="month"
-            type="month"
-          />
-          <button type="submit">Ver mes</button>
-        </form>
+        <div className="planner-action-row">
+          <form action={`/businesses/${id}/finance`} method="get" className="planner-month-form">
+            <input aria-label="Seleccionar mes" defaultValue={month} name="month" type="month" />
+            <button type="submit">Ir</button>
+          </form>
+          <Modal
+            buttonLabel="Movimiento"
+            title="Nuevo movimiento"
+            subtitle="Registra un ingreso o gasto del negocio."
+            buttonClassName="basic-button basic-button-primary"
+            icon={<IconPlus size={16} />}
+            size="sm"
+          >
+            <BusinessTransactionForm
+              businessId={id}
+              incomeCategories={incomeCategories}
+              expenseCategories={expenseCategories}
+              today={today}
+              currency={business.default_currency}
+            />
+          </Modal>
+        </div>
       </header>
 
-      <nav className="basic-subnav" aria-label="Acciones financieras del emprendimiento">
+      <nav className="basic-subnav" aria-label="Acciones financieras">
         <Modal
-          buttonLabel="Registrar movimiento"
-          title="Nuevo ingreso o gasto"
-          buttonClassName="basic-button basic-button-primary"
-          icon={<IconPlus size={17} />}
-        >
-          <BusinessTransactionForm
-            businessId={id}
-            incomeCategories={incomeCategories}
-            expenseCategories={expenseCategories}
-            today={today}
-            currency={business.default_currency}
-          />
-        </Modal>
-        <Modal
-          buttonLabel="Crear categoría"
-          title="Nueva categoría del negocio"
-          icon={<IconTag size={17} />}
+          buttonLabel="Categoría"
+          title="Nueva categoría"
+          buttonClassName="basic-button basic-button-sm"
+          icon={<IconTag size={14} />}
+          size="sm"
         >
           <BusinessCategoryForm businessId={id} />
         </Modal>
         <Modal
-          buttonLabel="Definir presupuesto"
+          buttonLabel="Presupuesto"
           title="Presupuesto mensual"
-          icon={<IconChart size={17} />}
+          buttonClassName="basic-button basic-button-sm"
+          icon={<IconChart size={14} />}
+          size="sm"
         >
           <BusinessBudgetForm
             businessId={id}
@@ -197,8 +202,8 @@ async function BusinessFinance({ params, searchParams }: BusinessFinanceProps) {
             currency={business.default_currency}
           />
         </Modal>
-        <Link href={`/businesses/${id}/capital`} className="basic-secondary-button">
-          <IconSwap size={16} />
+        <Link href={`/businesses/${id}/capital`} className="basic-button basic-button-sm">
+          <IconSwap size={14} />
           <span>Capital</span>
         </Link>
       </nav>
@@ -208,7 +213,7 @@ async function BusinessFinance({ params, searchParams }: BusinessFinanceProps) {
           <div className="planner-kpi-top">
             <span>Ingresos</span>
             <span className="planner-kpi-icon">
-              <IconTrendingUp size={16} />
+              <IconTrendingUp size={14} />
             </span>
           </div>
           <strong>{formatMoney(totalIncome)}</strong>
@@ -218,7 +223,7 @@ async function BusinessFinance({ params, searchParams }: BusinessFinanceProps) {
           <div className="planner-kpi-top">
             <span>Gastos</span>
             <span className="planner-kpi-icon">
-              <IconTrendingDown size={16} />
+              <IconTrendingDown size={14} />
             </span>
           </div>
           <strong>{formatMoney(totalExpense)}</strong>
@@ -228,160 +233,173 @@ async function BusinessFinance({ params, searchParams }: BusinessFinanceProps) {
           <div className="planner-kpi-top">
             <span>Resultado</span>
             <span className="planner-kpi-icon">
-              <IconChart size={16} />
+              <IconChart size={14} />
             </span>
           </div>
           <strong>{formatMoney(net)}</strong>
-          <small>{net >= 0 ? "Utilidad del mes" : "Pérdida del mes"}</small>
+          <small>{net >= 0 ? "Utilidad" : "Pérdida"}</small>
         </article>
         <article className="planner-kpi-card alert-kpi">
           <div className="planner-kpi-top">
             <span>Movimientos</span>
             <span className="planner-kpi-icon">
-              <IconTag size={16} />
+              <IconTag size={14} />
             </span>
           </div>
           <strong>{transactions.length}</strong>
-          <small>{categories.length} categoría(s)</small>
+          <small>{categories.length} cat.</small>
         </article>
       </section>
 
-      <section className="planner-dashboard-grid equal">
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Gastos</p>
-              <h2>Distribución por categoría</h2>
-            </div>
-          </div>
-          <DonutChart
-            title="Gastos del negocio por categoría"
-            centerLabel="Gastado"
-            currency={business.default_currency}
-            segments={donutSegments}
-            emptyText="Sin gastos registrados en este mes."
-          />
-        </article>
-
-        <article className="planner-card">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Control</p>
-              <h2>Presupuesto mensual</h2>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {budgets.map((budget) => {
-              const spent = Number(budget.spent);
-              const limit = Number(budget.amount_limit);
-              const pct = limit > 0 ? (spent / limit) * 100 : 0;
-              const exceeded = spent > limit;
-
-              return (
-                <article
-                  key={budget.budget_id}
-                  className="rounded-2xl border border-[#ecf0ea] bg-[#f8faf7] p-4"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-[#1b2b21]">
-                      {categoryById.get(budget.category_id)?.name ?? "Categoría"}
-                    </p>
-                    <span className={`planner-pill ${exceeded ? "danger" : pct >= 80 ? "warn" : ""}`}>
-                      {Math.round(pct)}%
-                    </span>
+      <ViewTabs
+        ariaLabel="Secciones financieras del negocio"
+        tabs={[
+          {
+            id: "movements",
+            label: "Movimientos",
+            count: transactions.length,
+            content:
+              transactions.length > 0 ? (
+                <section className="planner-card planner-card-flush">
+                  <div className="p-list">
+                    {transactions.map((transaction) => (
+                      <article key={transaction.id} className="p-list-row">
+                        <div className="p-list-main">
+                          <p className="p-list-title">
+                            {categoryById.get(transaction.category_id)?.name ?? "Categoría"}
+                          </p>
+                          <p className="p-list-meta">
+                            {transaction.occurred_on}
+                            {transaction.note ? ` · ${transaction.note}` : ""}
+                          </p>
+                        </div>
+                        <p
+                          className={
+                            transaction.direction === "income" ? "p-amount-in" : "p-amount-out"
+                          }
+                        >
+                          {transaction.direction === "income" ? "+" : "-"}
+                          {formatMoney(transaction.amount)}
+                        </p>
+                      </article>
+                    ))}
                   </div>
-                  <ProgressMeter
-                    label="Avance de presupuesto"
-                    percent={pct}
-                    exceeded={exceeded}
-                    abovePace={pct >= 80}
-                  />
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                    <div>
-                      <span className="text-[#66756b]">Asignado</span>
-                      <p className="mt-0.5 font-bold">{formatMoney(limit)}</p>
-                    </div>
-                    <div>
-                      <span className="text-[#66756b]">Gastado</span>
-                      <p className="mt-0.5 font-bold">{formatMoney(spent)}</p>
-                    </div>
-                    <div>
-                      <span className="text-[#66756b]">Disponible</span>
-                      <p className="mt-0.5 font-bold">
-                        {formatMoney(Math.max(limit - spent, 0))}
-                      </p>
-                    </div>
+                </section>
+              ) : (
+                <EmptyState
+                  icon={<IconSwap size={18} />}
+                  title="Sin movimientos"
+                  description="Registra el primer ingreso o gasto del mes."
+                />
+              ),
+          },
+          {
+            id: "budgets",
+            label: "Presupuestos",
+            count: budgets.length,
+            content:
+              budgets.length > 0 ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {budgets.map((budget) => {
+                    const spent = Number(budget.spent);
+                    const limit = Number(budget.amount_limit);
+                    const pct = limit > 0 ? (spent / limit) * 100 : 0;
+                    const exceeded = spent > limit;
+
+                    return (
+                      <article key={budget.budget_id} className="planner-card">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold">
+                            {categoryById.get(budget.category_id)?.name ?? "Categoría"}
+                          </p>
+                          <span
+                            className={`planner-pill ${
+                              exceeded ? "danger" : pct >= 80 ? "warn" : ""
+                            }`}
+                          >
+                            {Math.round(pct)}%
+                          </span>
+                        </div>
+                        <ProgressMeter
+                          label="Avance de presupuesto"
+                          percent={pct}
+                          exceeded={exceeded}
+                          abovePace={pct >= 80}
+                        />
+                        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                          <div>
+                            <span style={{ color: "var(--muted)" }}>Límite</span>
+                            <p className="mt-0.5 font-semibold tabular-nums">{formatMoney(limit)}</p>
+                          </div>
+                          <div>
+                            <span style={{ color: "var(--muted)" }}>Gastado</span>
+                            <p className="mt-0.5 font-semibold tabular-nums">{formatMoney(spent)}</p>
+                          </div>
+                          <div>
+                            <span style={{ color: "var(--muted)" }}>Libre</span>
+                            <p className="mt-0.5 font-semibold tabular-nums">
+                              {formatMoney(Math.max(limit - spent, 0))}
+                            </p>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<IconChart size={18} />}
+                  title="Sin presupuestos"
+                  description="Define límites mensuales para tus categorías."
+                />
+              ),
+          },
+          {
+            id: "chart",
+            label: "Gráfico",
+            content: (
+              <section className="planner-card">
+                <div className="planner-card-header">
+                  <h2>Distribución de gastos</h2>
+                </div>
+                <DonutChart
+                  title="Gastos del negocio por categoría"
+                  centerLabel="Gastado"
+                  currency={business.default_currency}
+                  segments={donutSegments}
+                  emptyText="Sin gastos registrados en este mes."
+                />
+              </section>
+            ),
+          },
+          {
+            id: "categories",
+            label: "Categorías",
+            count: categories.length,
+            content:
+              categories.length > 0 ? (
+                <section className="planner-card">
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((category) => (
+                      <span
+                        key={category.id}
+                        className={`planner-pill ${category.kind === "income" ? "" : "neutral"}`}
+                      >
+                        {category.name} · {category.kind === "income" ? "Ingreso" : "Gasto"}
+                      </span>
+                    ))}
                   </div>
-                </article>
-              );
-            })}
-            {budgets.length === 0 && (
-              <p className="planner-empty rounded-xl border border-dashed border-[#dfe6dc] p-5">
-                No hay presupuestos en este mes.
-              </p>
-            )}
-          </div>
-        </article>
-      </section>
-
-      <section className="planner-card">
-        <div className="planner-card-header">
-          <div>
-            <p className="planner-eyebrow">Movimientos</p>
-            <h2>{capitalizedMonth}</h2>
-          </div>
-        </div>
-        <div className="divide-y divide-[#ecf0ea]">
-          {transactions.map((transaction) => (
-            <article
-              key={transaction.id}
-              className="flex items-center justify-between gap-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-[#1b2b21]">
-                  {categoryById.get(transaction.category_id)?.name ?? "Categoría"}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-[#66756b]">
-                  {transaction.occurred_on}
-                  {transaction.note ? ` · ${transaction.note}` : ""}
-                </p>
-              </div>
-              <p
-                className={`shrink-0 text-sm font-bold tabular-nums ${
-                  transaction.direction === "income" ? "text-[#1f6f54]" : "text-[#b42318]"
-                }`}
-              >
-                {transaction.direction === "income" ? "+" : "-"}
-                {formatMoney(transaction.amount)}
-              </p>
-            </article>
-          ))}
-          {transactions.length === 0 && (
-            <p className="planner-empty py-4">No hay movimientos en este mes.</p>
-          )}
-        </div>
-      </section>
-
-      {categories.length > 0 && (
-        <section className="planner-card mt-4">
-          <div className="planner-card-header">
-            <div>
-              <p className="planner-eyebrow">Categorías</p>
-              <h2>Clasificación del negocio</h2>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((category) => (
-              <span
-                key={category.id}
-                className={`planner-pill ${category.kind === "income" ? "" : "neutral"}`}
-              >
-                {category.name} · {category.kind === "income" ? "Ingreso" : "Gasto"}
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
+                </section>
+              ) : (
+                <EmptyState
+                  icon={<IconTag size={18} />}
+                  title="Sin categorías"
+                  description="Crea categorías para organizar tus movimientos."
+                />
+              ),
+          },
+        ]}
+      />
     </div>
   );
 }
