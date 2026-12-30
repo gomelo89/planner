@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { LogoutButton } from "@/components/logout-button";
@@ -35,11 +36,13 @@ export function AppShell({
   workspaces,
   isSuperadmin,
   unreadNotifications = 0,
+  profile,
 }: {
   children: ReactNode;
   workspaces: WorkspaceOption[];
   isSuperadmin: boolean;
   unreadNotifications?: number;
+  profile: { name: string; avatarUrl: string | null; complete: boolean };
 }) {
   const pathname = usePathname();
   const drawerId = useId();
@@ -302,6 +305,10 @@ export function AppShell({
         </nav>
 
         <div className="sidebar-footer">
+          <Link href="/profile" className="profile-sidebar-link">
+            <span className="profile-avatar">{profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" width={30} height={30} unoptimized /> : profile.name.slice(0, 1).toUpperCase()}</span>
+            <span><strong>{profile.name}</strong><small>{profile.complete ? "Mi perfil" : "Perfil incompleto"}</small></span>
+          </Link>
           <div className="sidebar-footer-row">
             <LogoutButton />
             <ThemeSettings />
@@ -333,6 +340,10 @@ export function AppShell({
 
           <div className="app-topbar-actions">
             <ThemeSettings />
+            <Link href="/profile" className="profile-chip" aria-label="Ver mi perfil">
+              <span className="profile-avatar">{profile.avatarUrl ? <Image src={profile.avatarUrl} alt="" width={30} height={30} unoptimized /> : profile.name.slice(0, 1).toUpperCase()}</span>
+              <span className="profile-chip-name">{profile.name}</span>
+            </Link>
             <Link
               href="/notifications"
               className="app-icon-btn"

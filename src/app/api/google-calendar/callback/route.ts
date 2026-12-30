@@ -15,15 +15,29 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const user = (await supabase.auth.getUser()).data.user;
     if (!user) return NextResponse.redirect(new URL("/login", request.url));
-    const tokens = await exchangeGoogleCode(code);
+    let tokens;
+    try {
+      tokens = await exchangeGoogleCode(code);
+    } catch (error) {
+      console.error("Google Calendar token exchange failed", error);
+      return NextResponse.redirect(new URL("/settings/integrations?error=oauth_tokens", request.url));
+    }
     const profileResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers: { authorization: `Bearer ${tokens.access_token}` }, cache: "no-store" });
+    if (!profileResponse.ok) {
+      console.error("Google Calendar profile request failed", profileResponse.status);
+      return NextResponse.redirect(new URL("/settings/integrations?error=oauth_profile", request.url));
+    }
     const profile = (await profileResponse.json()) as { email?: string };
     const googleEmail = profile.email;
     if (!googleEmail) throw new Error("Google no devolvió el correo de la cuenta.");
     const { error } = await supabase.from("google_calendar_connections").upsert({ user_id: user.id, google_email: googleEmail, access_token_encrypted: encryptGoogleToken(tokens.access_token), refresh_token_encrypted: encryptGoogleToken(tokens.refresh_token), access_token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(), last_sync_error: null });
-    if (error) throw error;
+    if (error) {
+      console.error("Google Calendar connection upsert failed", error);
+      return NextResponse.redirect(new URL("/settings/integrations?error=oauth_database", request.url));
+    }
     return NextResponse.redirect(new URL("/settings/integrations?connected=1", request.url));
-  } catch {
+  } catch (error) {
+    console.error("Google Calendar OAuth callback failed", error);
     return NextResponse.redirect(new URL("/settings/integrations?error=oauth_failed", request.url));
   }
 }

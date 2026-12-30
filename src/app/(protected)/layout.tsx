@@ -3,6 +3,7 @@ import { requireUser, isCurrentUserSuperadmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { AppShell } from "@/components/app-shell";
 import { ToastProvider } from "@/components/toast-provider";
+import { ProfileCompletionNotice } from "@/components/profile-completion-notice";
 
 export const instant = false;
 
@@ -22,7 +23,7 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
       .select("id", { count: "exact", head: true })
       .eq("recipient_user_id", user.id)
       .is("read_at", null),
-    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+    supabase.from("profiles").select("display_name, first_name, last_name, avatar_path, profile_completed").eq("id", user.id).maybeSingle(),
   ]);
 
   if (membershipsResult.error) {
@@ -62,6 +63,9 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
       .map((name) => name.trim())
       .find((name) => name.length > 0 && name.toLocaleLowerCase() !== emailLocalPart) ||
     "bienvenida";
+  const avatarUrl = profileResult.data?.avatar_path
+    ? (await supabase.storage.from("profile-avatars").createSignedUrl(profileResult.data.avatar_path, 3600)).data?.signedUrl ?? null
+    : null;
 
   return (
     <ToastProvider userId={user.id} userName={userName}>
@@ -69,7 +73,13 @@ async function AuthenticatedContent({ children }: { children: ReactNode }) {
         workspaces={workspaces}
         isSuperadmin={isSuperadmin}
         unreadNotifications={unreadResult.count ?? 0}
+        profile={{
+          name: userName,
+          avatarUrl,
+          complete: profileResult.data?.profile_completed ?? true,
+        }}
       >
+        {!profileResult.data?.profile_completed && <ProfileCompletionNotice />}
         {children}
       </AppShell>
     </ToastProvider>

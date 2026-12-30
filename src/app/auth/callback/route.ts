@@ -24,5 +24,17 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=auth_callback", request.url));
   }
 
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("profile_completed")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profile && !profile.profile_completed) {
+      return NextResponse.redirect(new URL("/profile/setup", request.url));
+    }
+  }
+
   return NextResponse.redirect(new URL(nextPath, request.url));
 }

@@ -37,6 +37,18 @@ export default async function IntegrationsPage({
           <p role="alert" className="p-form-error mb-4">
             Google Calendar no esta configurado en el servidor. Revisa las variables de entorno de produccion.
           </p>
+        ) : params.error === "oauth_database" ? (
+          <p role="alert" className="p-form-error mb-4">
+            Google autorizó la cuenta, pero falta preparar la tabla de conexiones en Supabase.
+          </p>
+        ) : params.error === "oauth_tokens" ? (
+          <p role="alert" className="p-form-error mb-4">
+            Google no devolvió los tokens de autorización. Revoca el acceso anterior de Planner y vuelve a intentarlo.
+          </p>
+        ) : params.error === "oauth_profile" ? (
+          <p role="alert" className="p-form-error mb-4">
+            No se pudo consultar el perfil de la cuenta autorizada en Google.
+          </p>
         ) : (
         <p role="alert" className="p-form-error mb-4">
           No se pudo conectar Google Calendar. Inténtalo de nuevo.
