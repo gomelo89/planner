@@ -17,6 +17,7 @@ import {
   IconShield,
   IconSwap,
   IconTasks,
+  IconTarget,
   IconWallet,
 } from "@/components/icons";
 
@@ -57,6 +58,7 @@ export function AppShell({
   const primaryLinks = [
     { href: "/", label: "Resumen", icon: IconHome },
     { href: "/personal/tasks", label: "Mis tareas", icon: IconTasks },
+    { href: "/personal/goals", label: "Mis metas", icon: IconTarget },
     { href: "/personal/finance", label: "Mis finanzas", icon: IconWallet },
     { href: "/personal/investments", label: "Capital", icon: IconSwap },
     { href: "/workspaces", label: "Hogares", icon: IconHouseholds },

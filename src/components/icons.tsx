@@ -112,6 +112,14 @@ export function IconTasks({ size = 18, ...props }: IconProps) {
   );
 }
 
+export function IconTarget({ size = 18, ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><path d="m17.5 6.5 2-2M19.5 4.5v3M19.5 4.5h-3" />
+    </svg>
+  );
+}
+
 export function IconWallet({ size = 18, ...props }: IconProps) {
   return (
     <svg {...baseProps(size, props)}>
