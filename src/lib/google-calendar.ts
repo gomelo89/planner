@@ -10,7 +10,16 @@ function requiredEnv(name: string) {
 }
 
 function siteUrl() {
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const normalizedUrl = configuredUrl.match(/^https?:\/\//i)
+    ? configuredUrl
+    : `https://${configuredUrl}`;
+
+  try {
+    return new URL(normalizedUrl).origin;
+  } catch {
+    throw new Error("NEXT_PUBLIC_SITE_URL no es una URL válida.");
+  }
 }
 
 export function googleCalendarRedirectUri() {

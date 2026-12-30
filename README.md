@@ -80,6 +80,9 @@ El proyecto usa Next.js 16 y puede desplegarse en Vercel sin configuración espe
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY`
    - `NEXT_PUBLIC_SITE_URL=https://tu-dominio.vercel.app`
+   - `GOOGLE_CALENDAR_CLIENT_ID`
+   - `GOOGLE_CALENDAR_CLIENT_SECRET`
+   - `GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY` (Base64 de 32 bytes)
    - `THEMEALDB_API_KEY=1`
    - `MYMEMORY_EMAIL` (opcional)
    - `GEMINI_API_KEY` (opcional; para ideas de recetas con Gemini)
@@ -98,6 +101,7 @@ La primera versiÃ³n sincroniza las tareas personales con fecha lÃ­mite de Pl
 1. En Google Cloud Console crea un proyecto, habilita **Google Calendar API** y configura la pantalla de consentimiento OAuth.
 2. Crea un cliente OAuth de tipo **Web application**.
 3. Agrega como redirect URI local: `http://localhost:3000/api/google-calendar/callback`.
+   En producción agrega también: `https://tu-dominio.vercel.app/api/google-calendar/callback`.
 4. Agrega a `.env.local` `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` y `GOOGLE_CALENDAR_TOKEN_ENCRYPTION_KEY`.
 5. La clave de cifrado debe ser Base64 y decodificar a 32 bytes.
 6. Aplica `supabase/migrations/20261223100000_google_calendar_task_sync.sql` en el proyecto Supabase usado por Planner.

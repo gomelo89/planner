@@ -33,9 +33,15 @@ export default async function IntegrationsPage({
         </p>
       )}
       {params.error && (
+        params.error === "oauth_config" ? (
+          <p role="alert" className="p-form-error mb-4">
+            Google Calendar no esta configurado en el servidor. Revisa las variables de entorno de produccion.
+          </p>
+        ) : (
         <p role="alert" className="p-form-error mb-4">
           No se pudo conectar Google Calendar. Inténtalo de nuevo.
         </p>
+        )
       )}
 
       <section className="planner-card">
