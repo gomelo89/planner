@@ -1,7 +1,12 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 
-const calendarScope = "https://www.googleapis.com/auth/calendar.events";
+const calendarScope = [
+  "openid",
+  "email",
+  "profile",
+  "https://www.googleapis.com/auth/calendar.events",
+].join(" ");
 
 function requiredEnv(name: string) {
   const value = process.env[name];
